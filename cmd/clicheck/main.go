@@ -9,9 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/mschulkind-oss/agent-cli-spec/internal/check"
-	"github.com/mschulkind-oss/agent-cli-spec/internal/envelope"
+	"github.com/mschulkind-oss/agent-cli-spec/pkg/decision"
 )
 
 const version = "0.2.0-dev"
@@ -29,8 +30,15 @@ var commands = []commandSpec{
 		Name:    "check",
 		Group:   "Verify a CLI",
 		Short:   "Run black-box conformance checks against a binary (levels 1-3)",
-		Usage:   "clicheck check <binary> [--level 1|2|3] [--probes file.json] [--output table|json]",
+		Usage:   "clicheck check <binary> [--level 1|2|3] [--probes file.json] [--timeout 10s] [--output table|json]",
 		Example: "clicheck check yolo --level 1\n  clicheck check ./mytool --level 3 --probes probes.json --output json",
+	},
+	{
+		Name:    "init",
+		Group:   "Verify a CLI",
+		Short:   "Write a starter clicheck.json probe config in the current directory",
+		Usage:   "clicheck init [--stdout]",
+		Example: "clicheck init\n  clicheck init --stdout",
 	},
 	{
 		Name:    "explain",
@@ -77,6 +85,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runDocs(args[1:], stdout, stderr)
 	case "check":
 		return runCheck(args[1:], stdout, stderr)
+	case "init":
+		return runInit(args[1:], stdout, stderr)
 	case "explain":
 		return runExplain(args[1:], stdout, stderr)
 	default:
@@ -202,36 +212,51 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	level := fs.Int("level", 1, "Conformance level to check (1, 2, or 3)")
-	probesPath := fs.String("probes", "", "Path to JSON probe file for L2/L3 checks")
+	probesPath := fs.String("probes", "", "Path to JSON probe file for L2/L3 checks (auto-loads ./clicheck.json if present)")
+	timeoutStr := fs.String("timeout", "10s", "Per-probe timeout duration (e.g. 5s, 30s)")
 	outputFmt := fs.String("output", "table", "Output format: table or json")
 	asJSON := fs.Bool("json", false, "Shorthand for --output json")
 	if err := fs.Parse(flagArgs); err != nil {
 		return 2
 	}
 	if binary == "" {
-		fmt.Fprintln(stderr, "missing <binary> argument\nUsage: clicheck check <binary> [--level 1|2|3] [--probes file.json] [--output table|json]")
+		fmt.Fprintln(stderr, "missing <binary> argument\nUsage: clicheck check <binary> [--level 1|2|3] [--probes file.json] [--timeout 10s] [--output table|json]")
 		return 2
 	}
 
+	timeout, err := time.ParseDuration(*timeoutStr)
+	if err != nil || timeout <= 0 {
+		fmt.Fprintf(stderr, "invalid --timeout %q: must be a positive Go duration (e.g. 10s)\n", *timeoutStr)
+		return 2
+	}
+
+	effectiveProbesPath := *probesPath
+	if effectiveProbesPath == "" && *level >= 2 {
+		if _, err := os.Stat("clicheck.json"); err == nil {
+			effectiveProbesPath = "clicheck.json"
+		}
+	}
+
 	var probes *check.ProbeConfig
-	if *probesPath != "" {
-		raw, err := os.ReadFile(*probesPath)
+	if effectiveProbesPath != "" {
+		raw, err := os.ReadFile(effectiveProbesPath)
 		if err != nil {
-			fmt.Fprintf(stderr, "read probes file %q: %v\n", *probesPath, err)
+			fmt.Fprintf(stderr, "read probes file %q: %v\n", effectiveProbesPath, err)
 			return 2
 		}
 		var pc check.ProbeConfig
 		if err := json.Unmarshal(raw, &pc); err != nil {
-			fmt.Fprintf(stderr, "parse probes file %q: %v\n", *probesPath, err)
+			fmt.Fprintf(stderr, "parse probes file %q: %v\n", effectiveProbesPath, err)
 			return 2
 		}
 		probes = &pc
 	}
 
 	rep := check.Run(context.Background(), check.Options{
-		Binary: binary,
-		Level:  *level,
-		Probes: probes,
+		Binary:  binary,
+		Level:   *level,
+		Probes:  probes,
+		Timeout: timeout,
 	})
 
 	if *asJSON || *outputFmt == "json" {
@@ -259,6 +284,58 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+func runInit(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("init", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	toStdout := fs.Bool("stdout", false, "Print starter clicheck.json to stdout instead of writing a file")
+	fs.Usage = func() {
+		printCmdHelp(stdout, "init")
+	}
+	if err := fs.Parse(args); err != nil {
+		if err == flag.ErrHelp {
+			return 0
+		}
+		return 2
+	}
+
+	starter := check.ProbeConfig{
+		DiscoveryArgs: []string{"__schema"},
+		Probes: []check.ExplainCase{
+			{
+				Name:             "preflight-example",
+				Args:             []string{"explain", "--json", "--", "status"},
+				ExpectDecision:   "allow",
+				ExpectLayer:      "precondition",
+				ExpectActor:      "agent",
+				AllowNonZeroExit: false,
+			},
+		},
+	}
+	raw, err := json.MarshalIndent(starter, "", "  ")
+	if err != nil {
+		fmt.Fprintf(stderr, "marshal starter config: %v\n", err)
+		return 1
+	}
+	raw = append(raw, '\n')
+
+	if *toStdout {
+		_, _ = stdout.Write(raw)
+		return 0
+	}
+
+	const target = "clicheck.json"
+	if _, err := os.Stat(target); err == nil {
+		fmt.Fprintf(stderr, "%s already exists; remove it or run 'clicheck init --stdout' to preview.\n", target)
+		return 1
+	}
+	if err := os.WriteFile(target, raw, 0o644); err != nil {
+		fmt.Fprintf(stderr, "write %s: %v\n", target, err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Wrote %s\n", target)
+	return 0
+}
+
 func runExplain(args []string, stdout, stderr io.Writer) int {
 	asJSON := false
 	var target []string
@@ -279,11 +356,11 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 		break
 	}
 
-	var env envelope.DecisionEnvelope
+	var env decision.DecisionEnvelope
 	if len(target) >= 2 && target[0] == "check" {
 		bin := target[1]
 		if _, err := exec.LookPath(bin); err != nil {
-			env = envelope.DecisionEnvelope{
+			env = decision.DecisionEnvelope{
 				SchemaVersion: 1,
 				Decision:      "blocked",
 				Layer:         "precondition",
@@ -295,7 +372,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 				SideEffects:   "none",
 			}
 		} else {
-			env = envelope.DecisionEnvelope{
+			env = decision.DecisionEnvelope{
 				SchemaVersion: 1,
 				Decision:      "allow",
 				Layer:         "precondition",
@@ -308,7 +385,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 			}
 		}
 	} else {
-		env = envelope.DecisionEnvelope{
+		env = decision.DecisionEnvelope{
 			SchemaVersion: 1,
 			Decision:      "deny",
 			Layer:         "precondition",
@@ -321,21 +398,8 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 		}
 	}
 
-	if asJSON {
-		enc := json.NewEncoder(stdout)
-		enc.SetIndent("", "  ")
-		_ = enc.Encode(env)
-	} else {
-		fmt.Fprintf(stdout, "Decision: %s (%s)\nWhy:      %s\nActor:    %s\n", env.Decision, env.Layer, env.Why, env.Actor)
-		if len(env.AgentNext) > 0 {
-			fmt.Fprintf(stdout, "Next:     %s\n", strings.Join(env.AgentNext, " ; "))
-		}
-	}
-
-	if env.Decision == "allow" {
-		return 0
-	}
-	return 4
+	_ = env.Render(stdout, asJSON)
+	return env.ExitCode()
 }
 
 func printCmdHelp(w io.Writer, name string) {

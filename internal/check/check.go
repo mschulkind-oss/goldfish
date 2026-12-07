@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mschulkind-oss/agent-cli-spec/internal/envelope"
+	"github.com/mschulkind-oss/agent-cli-spec/pkg/decision"
 )
 
 var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
@@ -268,6 +268,41 @@ func runL1(ctx context.Context, bin string, timeout time.Duration, add func(Find
 			Fix:    "Add an Examples: section with at least two runnable invocations.",
 		})
 	}
+
+	// 5. Unknown subcommand exits non-zero (never false-green on typos).
+	unkRes := runIsolated(ctx, bin, []string{"__clicheck_nonexistent_subcommand_xyz"}, timeout, false)
+	if unkRes.runErr == nil && unkRes.exitCode != 0 && len(unkRes.written) == 0 {
+		add(Finding{
+			ID:     "l1-unknown-subcommand-nonzero",
+			Level:  1,
+			OK:     true,
+			Detail: fmt.Sprintf("unknown subcommand exited non-zero (%d) with zero side effects", unkRes.exitCode),
+		})
+	} else if unkRes.runErr != nil {
+		add(Finding{
+			ID:     "l1-unknown-subcommand-nonzero",
+			Level:  1,
+			OK:     false,
+			Detail: fmt.Sprintf("unknown subcommand probe failed to run: %v", unkRes.runErr),
+			Fix:    "Exit non-zero cleanly when given an unknown subcommand.",
+		})
+	} else if unkRes.exitCode == 0 {
+		add(Finding{
+			ID:     "l1-unknown-subcommand-nonzero",
+			Level:  1,
+			OK:     false,
+			Detail: "unknown subcommand exited 0 (false-green on invalid verb)",
+			Fix:    "Return a non-zero exit code (e.g., 2) when invoked with an unknown subcommand.",
+		})
+	} else {
+		add(Finding{
+			ID:     "l1-unknown-subcommand-nonzero",
+			Level:  1,
+			OK:     false,
+			Detail: fmt.Sprintf("unknown subcommand wrote files in isolated dirs: %v", unkRes.written),
+			Fix:    "Reject unknown subcommands before creating any config, cache, or state files.",
+		})
+	}
 }
 
 func runL2(ctx context.Context, bin string, probes *ProbeConfig, timeout time.Duration, add func(Finding)) {
@@ -422,7 +457,7 @@ func runL3(ctx context.Context, bin string, probes *ProbeConfig, timeout time.Du
 			})
 		}
 
-		env, errs := envelope.ParseAndValidate([]byte(res.stdout))
+		env, errs := decision.ParseAndValidate([]byte(res.stdout))
 		if len(errs) > 0 {
 			add(Finding{
 				ID:     idPrefix + "-envelope",

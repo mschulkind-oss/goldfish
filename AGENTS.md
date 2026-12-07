@@ -9,7 +9,9 @@ Repo-specific architecture, commands, and constraints.
 - **`examples/`** — Worked Decision Envelope fixtures validated by `scripts/validate_examples.py`.
 - **`cmd/clicheck/`** — Zero-dependency Go black-box conformance runner (`clicheck`) that dogfoods `SPEC.md` itself.
 - **`internal/check/`** — Black-box probe engine for L1–L3 checks.
-- **`internal/envelope/`** — Go Decision Envelope validator (planned promotion to `pkg/decision`).
+- **`pkg/decision/`** — Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper.
+- **`pkg/clitest/`** — Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`).
+- **`skills/agent-cli-design/SKILL.md`** — Agent authoring skill covering bare-`PATH` self-teaching, minimal briefings/skills, structured refusals, and `clicheck` gates.
 - **`roadmap.md`** — Priority order and open architecture rulings (`OQ-1`–`OQ-3`).
 
 ## Commands

@@ -1,9 +1,10 @@
-package envelope
+package decision
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"strings"
 )
 
@@ -53,6 +54,53 @@ var (
 	forbiddenBypassTokens = []string{"--force", "--no-verify"}
 )
 
+// Render writes the DecisionEnvelope either as strict indented JSON (jsonMode=true)
+// or as a crisp, human-readable block (jsonMode=false).
+func (e *DecisionEnvelope) Render(w io.Writer, jsonMode bool) error {
+	if jsonMode {
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		return enc.Encode(e)
+	}
+
+	if _, err := fmt.Fprintf(w, "Decision: %s (%s)\nWhy:      %s\nActor:    %s\n", e.Decision, e.Layer, e.Why, e.Actor); err != nil {
+		return err
+	}
+	if e.Standing != "" {
+		if _, err := fmt.Fprintf(w, "Standing: %s\n", e.Standing); err != nil {
+			return err
+		}
+	}
+	if len(e.AgentNext) > 0 {
+		if _, err := fmt.Fprintf(w, "Next:     %s\n", strings.Join(e.AgentNext, " ; ")); err != nil {
+			return err
+		}
+	}
+	if len(e.HumanNext) > 0 {
+		if _, err := fmt.Fprintf(w, "Human:    %s\n", strings.Join(e.HumanNext, " ; ")); err != nil {
+			return err
+		}
+	}
+	if e.Downstream != nil && e.Downstream.Stderr != nil && strings.TrimSpace(*e.Downstream.Stderr) != "" {
+		if _, err := fmt.Fprintf(w, "Downstream [external, untrusted]:\n  %s\n", strings.TrimSpace(*e.Downstream.Stderr)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// ExitCode projects the envelope decision into a conventional process exit code:
+// 0 for allow, 1 for runtime-fault, and 4 for policy/precondition/hook/hold refusals.
+func (e *DecisionEnvelope) ExitCode() int {
+	if e.Decision == "allow" {
+		return 0
+	}
+	if e.Layer == "runtime-fault" {
+		return 1
+	}
+	return 4
+}
+
 // ParseAndValidate decodes raw JSON into a DecisionEnvelope (either standalone
 // or embedded in an outer response envelope under data or error.details.decision_envelope)
 // and returns the parsed envelope plus any validation violations.
@@ -62,7 +110,6 @@ func ParseAndValidate(raw []byte) (*DecisionEnvelope, []string) {
 		return nil, []string{"empty output; expected JSON DecisionEnvelope"}
 	}
 
-	// Check whether raw is an outer envelope containing an embedded DecisionEnvelope.
 	candidate := extractCandidate(trimmed)
 
 	var top map[string]json.RawMessage
@@ -97,7 +144,6 @@ func extractCandidate(raw []byte) []byte {
 	if _, hasVersion := outer["schema_version"]; hasVersion {
 		return raw
 	}
-	// Check error.details.decision_envelope
 	if errRaw, ok := outer["error"]; ok && len(errRaw) > 0 && string(errRaw) != "null" {
 		var errObj map[string]json.RawMessage
 		if json.Unmarshal(errRaw, &errObj) == nil {
@@ -111,7 +157,6 @@ func extractCandidate(raw []byte) []byte {
 			}
 		}
 	}
-	// Check data
 	if dataRaw, ok := outer["data"]; ok && len(dataRaw) > 0 && string(dataRaw) != "null" {
 		var dataObj map[string]json.RawMessage
 		if json.Unmarshal(dataRaw, &dataObj) == nil {

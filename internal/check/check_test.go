@@ -69,7 +69,7 @@ func TestDetectsBrokenL1CLI(t *testing.T) {
 			failed[f.ID] = true
 		}
 	}
-	for _, want := range []string{"l1-help-no-ansi", "l1-help-no-side-effects"} {
+	for _, want := range []string{"l1-help-no-ansi", "l1-help-no-side-effects", "l1-unknown-subcommand-nonzero"} {
 		if !failed[want] {
 			t.Errorf("expected %s to fail, failed set = %v", want, failed)
 		}

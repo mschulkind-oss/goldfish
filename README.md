@@ -46,6 +46,9 @@ just install
 | [`docs/design/distribution-and-enforcement.md`](docs/design/distribution-and-enforcement.md) | **Architecture design**: `clicheck` linter, zero-parser Go enforcement helpers (`pkg/decision`, `pkg/clitest`), YOLO pack, and static webpage + `/llms.txt` (with companion [plan seed](docs/design/distribution-and-enforcement-plan.md)). |
 | [`SPEC.md`](SPEC.md) | **v0.2 Draft Specification**: the Four Pillars and modular L1–L3 conformance levels. |
 | [`cmd/clicheck/`](cmd/clicheck/) | **`clicheck`** — zero-dependency Go black-box conformance runner (levels 1–3) that dogfoods the spec itself. |
+| [`pkg/decision/`](pkg/decision/) | Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper. |
+| [`pkg/clitest/`](pkg/clitest/) | Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`). |
+| [`skills/agent-cli-design/SKILL.md`](skills/agent-cli-design/SKILL.md) | Agent authoring skill for building self-teaching CLIs, minimal briefings/skills, and `clicheck` gates. |
 | [`docs/research/agent-cli-landscape.md`](docs/research/agent-cli-landscape.md) | 2026 external prior-art survey (`CLI Schema v1`, `CLI Agent Spec`, `Machine Mode`, `aclig.dev`, `ACLI`, `gws`), empirical failure studies (UCL/Nanjing trajectory study, Machine Mode 16-CLI probe), and verdicts. |
 | [`docs/brainstorming/direction.md`](docs/brainstorming/direction.md) | Costed, ranked evaluation of 6 candidate directions, standing axioms, and open threads. |
 | [`schemas/decision-envelope.schema.json`](schemas/decision-envelope.schema.json) | JSON Schema (draft-07) for the operational Decision Envelope (preflight & runtime refusals). |

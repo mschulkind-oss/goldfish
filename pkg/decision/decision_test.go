@@ -1,6 +1,8 @@
-package envelope
+package decision
 
 import (
+	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -121,4 +123,88 @@ func TestRejectsBypassAndBrokenInvariants(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestRenderJSONAndHuman(t *testing.T) {
+	trusted := false
+	code := 1
+	stderr := "hook rejected non-fast-forward"
+	env := &DecisionEnvelope{
+		SchemaVersion: 1,
+		Decision:      "blocked",
+		Layer:         "downstream-hook",
+		Why:           "Pre-push hook blocked the rewrite.",
+		Actor:         "agent",
+		AgentNext:     []string{"mycli attest-rewrite"},
+		HumanNext:     []string{},
+		Standing:      "active",
+		Downstream: &DownstreamOutput{
+			Source:   "external",
+			Trusted:  &trusted,
+			ExitCode: &code,
+			Stderr:   &stderr,
+		},
+	}
+
+	// JSON mode round-trips cleanly through ParseAndValidate.
+	var jbuf bytes.Buffer
+	if err := env.Render(&jbuf, true); err != nil {
+		t.Fatal(err)
+	}
+	parsed, errs := ParseAndValidate(jbuf.Bytes())
+	if len(errs) > 0 {
+		t.Fatalf("rendered JSON failed validation: %v", errs)
+	}
+	if parsed.Decision != "blocked" || parsed.ExitCode() != 4 {
+		t.Errorf("unexpected parsed=%+v exit=%d", parsed, parsed.ExitCode())
+	}
+
+	// Human mode prints clear fields and fences untrusted downstream stderr.
+	var hbuf bytes.Buffer
+	if err := env.Render(&hbuf, false); err != nil {
+		t.Fatal(err)
+	}
+	out := hbuf.String()
+	for _, want := range []string{"Decision: blocked (downstream-hook)", "Why:", "Actor:    agent", "Next:     mycli attest-rewrite", "[external, untrusted]", stderr} {
+		if !strings.Contains(out, want) {
+			t.Errorf("human render missing %q:\n%s", want, out)
+		}
+	}
+}
+
+func TestActionResultDuality(t *testing.T) {
+	t.Run("human streams lines immediately", func(t *testing.T) {
+		var buf bytes.Buffer
+		ar := NewActionResult(&buf, false)
+		ar.Line("checking %s...", "mycli")
+		if !strings.Contains(buf.String(), "checking mycli...") {
+			t.Fatalf("expected immediate stream before Finish, got %q", buf.String())
+		}
+		if err := ar.Finish(true, "done"); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(buf.String(), "done") {
+			t.Fatalf("expected summary in human output, got %q", buf.String())
+		}
+	})
+
+	t.Run("json buffers until Finish and emits one valid object", func(t *testing.T) {
+		var buf bytes.Buffer
+		ar := NewActionResult(&buf, true)
+		ar.Line("step 1")
+		ar.Set("count", 3)
+		if buf.Len() != 0 {
+			t.Fatalf("expected zero stdout before Finish in JSON mode, got %q", buf.String())
+		}
+		if err := ar.Finish(true, "all good"); err != nil {
+			t.Fatal(err)
+		}
+		var payload ActionPayload
+		if err := json.Unmarshal(buf.Bytes(), &payload); err != nil {
+			t.Fatalf("invalid JSON from Finish: %v\nraw: %s", err, buf.String())
+		}
+		if !payload.OK || payload.Summary != "all good" || len(payload.Steps) != 1 || payload.Data["count"] != float64(3) {
+			t.Errorf("unexpected payload: %+v", payload)
+		}
+	})
 }
