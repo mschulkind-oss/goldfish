@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "decision": "blocked",
+  "layer": "state-hold",
+  "why": "Lane task-42 is waiting on the merge queue worker to finish landing task-41 onto main.",
+  "actor": "system",
+  "agent_next": [],
+  "human_next": [],
+  "standing": "not-applicable",
+  "side_effects": "none",
+  "details": {
+    "subject_id": "task-42",
+    "blocking_subject_id": "task-41",
+    "cleared_by": "tillr-land worker"
+  }
+}

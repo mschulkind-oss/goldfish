@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "decision": "ask",
+  "layer": "policy",
+  "why": "Workspace mount ~/code/reference-docs:/ctx/reference-docs was added to yolo-jail.toml and requires host operator approval before taking effect.",
+  "actor": "human",
+  "agent_next": [],
+  "human_next": [
+    "cd /path/to/workspace && yolo config apply"
+  ],
+  "standing": "missing",
+  "side_effects": "none",
+  "details": {
+    "config_file": "/workspace/yolo-jail.toml",
+    "key": "mounts",
+    "requires_restart": false
+  }
+}

@@ -1,0 +1,28 @@
+# Agent-Operable CLI Specification
+
+Repo-specific architecture, commands, and constraints.
+
+## Architecture
+
+- **`SPEC.md`** — Normative Four-Pillar specification (L1–L3 conformance levels).
+- **`schemas/decision-envelope.schema.json`** — JSON Schema (draft-07) for the operational Decision Envelope.
+- **`examples/`** — Worked Decision Envelope fixtures validated by `scripts/validate_examples.py`.
+- **`cmd/clicheck/`** — Zero-dependency Go black-box conformance runner (`clicheck`) that dogfoods `SPEC.md` itself.
+- **`internal/check/`** — Black-box probe engine for L1–L3 checks.
+- **`internal/envelope/`** — Go Decision Envelope validator (planned promotion to `pkg/decision`).
+- **`roadmap.md`** — Priority order and open architecture rulings (`OQ-1`–`OQ-3`).
+
+## Commands
+
+- `just check` — Format, lint (`go vet` + `staticcheck` if installed), and run Go + Python example tests.
+- `just check-ci` — Read-only verification gate used in CI (`gofmt -l`, `go vet`, `staticcheck`, `go test`, `scripts/validate_examples.py`).
+- `just test` — Run `go test ./...` and `python3 scripts/validate_examples.py`.
+- `just done` — Format and run `just check`.
+- `go run ./cmd/clicheck check <bin> --level 1` — Run black-box conformance probes against a binary on `PATH`.
+
+## Design Constraints
+
+- **Zero runtime dependencies in Go.** Keep `go.mod` stdlib-only so `clicheck` and future `pkg/` helpers can be imported anywhere without dependency bloat.
+- **No CLI parser framework.** Do not introduce Cobra, Kong, or similar frameworks — enforcement packages must stay parser-agnostic.
+- **Dogfood the spec.** `clicheck` itself must pass its own L1–L3 conformance checks (curated `--help`, zero side effects on read-only probes, honest `--output json`, no unrequested ANSI).
+- **Schema and examples stay in lockstep.** Any change to `schemas/decision-envelope.schema.json` must update `examples/`, `internal/envelope/`, and `scripts/validate_examples.py` in the same commit.

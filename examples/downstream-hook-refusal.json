@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "decision": "blocked",
+  "layer": "downstream-hook",
+  "why": "Broker policy allows pushing to origin/patch-branch, but the repository's .git/hooks/pre-push hook rejected the non-fast-forward rewrite.",
+  "actor": "agent",
+  "agent_next": [
+    "mycli attest-rewrite --branch patch-branch --reason upstream-rebase"
+  ],
+  "human_next": [],
+  "standing": "active",
+  "side_effects": "none",
+  "downstream": {
+    "source": "external",
+    "trusted": false,
+    "command": ".git/hooks/pre-push origin",
+    "exit_code": 1,
+    "stderr": "refusing non-fast-forward push to patch-branch without a valid rewrite attestation"
+  },
+  "details": {
+    "policy_grant": "git:push:origin/patch-branch",
+    "remote": "origin",
+    "ref": "refs/heads/patch-branch"
+  }
+}

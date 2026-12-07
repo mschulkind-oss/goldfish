@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "decision": "allow",
+  "layer": "policy",
+  "why": "Grant git:push:origin/feature/* is already active in scope_grants for this workspace; no host approval or restart is needed.",
+  "actor": "agent",
+  "agent_next": [
+    "git push origin HEAD:refs/heads/feature/demo"
+  ],
+  "human_next": [],
+  "standing": "active",
+  "side_effects": "none",
+  "details": {
+    "grant": "git:push:origin/feature/*",
+    "source": "yolo-jail.toml"
+  }
+}

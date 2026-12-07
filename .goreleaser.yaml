@@ -1,0 +1,53 @@
+version: 2
+
+project_name: agent-cli-spec
+
+before:
+  hooks:
+    - go test ./...
+
+builds:
+  - id: clicheck
+    main: ./cmd/clicheck
+    binary: clicheck
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+    goarch:
+      - amd64
+      - arm64
+    ldflags:
+      - -s -w
+
+archives:
+  - id: default
+    formats: [tar.gz]
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+brews:
+  - name: agent-cli-spec
+    repository:
+      owner: mschulkind-oss
+      name: homebrew-tap
+      token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
+    directory: Formula
+    homepage: "https://github.com/mschulkind-oss/agent-cli-spec"
+    description: "Specification, schema, and black-box conformance runner for agent-operable CLIs"
+    license: "Apache-2.0"
+    install: |
+      bin.install "clicheck"
+    test: |
+      system "#{bin}/clicheck", "--help"

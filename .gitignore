@@ -1,0 +1,9 @@
+# Project build and tool artifacts
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+
+# Machine-local yolo-jail overrides (keep committed yolo-jail.toml generic)
+yolo-jail.local.toml
+yolo-jail.local.jsonc

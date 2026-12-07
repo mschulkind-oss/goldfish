@@ -1,0 +1,4 @@
+# yolo-jail: this project needs no settings; with none, yolo runs on its defaults.
+# What can go here: https://docs.yolo-jail.mschulkind.dev, or `yolo config-ref` for every key.
+# Add a key with:  yolo config set <key> <value> --project
+mounts = []

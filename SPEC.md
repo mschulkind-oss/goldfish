@@ -1,0 +1,157 @@
+# Self-Documenting & Governed CLI Specification — v0.2 Draft
+
+> **Goal:** Make any command-line tool learnable, honest, preflightable, and safely operable by both humans and AI agents knowing **only the binary's name** — with zero startup context tax, zero flag-parser lock-in, and mechanical CI verification.
+
+The keywords **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** are used as defined in RFC 2119.
+
+---
+
+## 1. Scope & Composition
+
+This specification defines **four coupled pillars** distilled from production agent-and-human CLIs (including `yolo-jail`, `tillr`, and real-world Go/Python developer CLIs) and empirical 2026 failure studies:
+
+1. **Progressive, Live-Tree Self-Documentation** (Pillar 1)
+2. **Honest Single-Source Projection** (Pillar 2)
+3. **Operational Preflight, Governance & Handoff** (Pillar 3)
+4. **Anti-Rot Mechanical Gates** (Pillar 4)
+
+It deliberately **composes** with existing standards rather than duplicating them:
+- **Command/parameter schema:** Adopt [CLI Schema v1](https://cli-schema.github.io/cli-schema/spec/v1/) (`<tool> __schema` and/or `<binary>.cli-schema.json` sidecar).
+- **Streaming long-running events:** Defer to [Machine Mode (`AOI-CLI`)](https://www.machinemode.io/spec) when unbounded JSONL event streams are required.
+- **Failure prose & next-step UX:** Harmonize with the [Happy Path Principle](https://github.com/mschulkind-oss/yolo-jail/blob/main/docs/reference/happy-path-principle.md).
+
+---
+
+## 2. Pillar 1 — Progressive, Live-Tree Self-Documentation
+
+*Principle: Information at the point of need. The live command tree is the single source of truth; anything that restates it by hand will eventually lie.*
+
+### 2.1 Curated Front Door (`--help`)
+- Every command and subcommand **MUST** support `--help` (and `-h`), print to `stdout`, and exit `0` with zero side effects.
+- For CLIs with more than ~8 top-level commands, root `--help` **SHOULD** be **curated** to the daily loop (4–8 common commands in task order) plus pointers to `docs` and (optionally) `intro`. Descriptions **MUST** be pulled from each command's own definition, never duplicated in a hand-maintained block.
+- Every leaf command's `--help` **MUST** include:
+  1. One-line summary of what it does and when to use it.
+  2. `Usage:` line with positional and flag syntax.
+  3. Typed options/arguments with defaults.
+  4. **At least two concrete, runnable examples** (real values, not only `<placeholders>`).
+  5. Pointers to adjacent commands where relevant (`docs`, `status`, `doctor`, `explain`, `why`).
+
+### 2.2 Complete Live-Tree Discovery (`docs`, `intro`, `__schema`, `skill`)
+- Multi-command CLIs (L2+) **MUST** expose at least one machine-readable surface derived from the live command tree with zero side effects:
+  - `<tool> __schema` (aligned with **CLI Schema v1**), and/or
+  - `<tool> docs --output json` (or `--json`), emitting the full task-grouped command tree.
+- CLIs with hidden/curated root commands **MUST** keep every command runnable, keep its `--help`, and list it in `<tool> docs` (grouped by what the user is doing, not internal package layout).
+- CLIs with rich flags/subcommands **SHOULD** offer `<tool> docs --reference` (generating the full Markdown or JSON reference on demand) rather than maintaining hand-written command lists.
+- CLIs with a non-obvious mental model **SHOULD** expose `<tool> intro` (a short opt-in conceptual tour) rather than bloating `--help`.
+- CLIs with multi-command agent workflows **MAY** embed an agent skill (`<tool> skill`) printed to `stdout` on demand.
+- Discovery commands **MUST NOT** write dot-folders (such as `.cli/`) or cache files into the caller's working directory or `HOME`.
+
+### 2.3 Provenance Banner (Optional)
+- Tools that print a startup provenance banner (`<tool> <version> | <platform> | <context>`) **MUST** write it to `stderr` only, **MUST** provide an env-var opt-out (e.g. `<TOOL>_NO_BANNER=1`), and **MUST NEVER** emit it on `stdout`.
+
+---
+
+## 3. Pillar 2 — Honest Single-Source Projection
+
+*Principle: Human output, machine JSON, and process exit codes are projections of one typed value.*
+
+### 3.1 One Data Structure Renders Many Ways
+- Every query verb **SHOULD** construct a single plain typed value once and project it into human output (table/prose) or machine JSON (`--output json` or `--json`) through one shared renderer, so human and machine surfaces cannot drift.
+- Mutating/action verbs **SHOULD** report progress through a single structured accumulator (e.g. `verb`, `target`, `steps: [{message, status}]`, `fields: {}`) that streams human lines in terminal mode and emits one valid JSON document in JSON mode.
+
+### 3.2 Stream Hygiene & Non-Interactive Safety
+- `stdout` **MUST** contain primary output only. In JSON mode, `stdout` **MUST** be valid UTF-8 JSON and nothing else (no ANSI escapes, spinners, or banners).
+- `stderr` **MUST** carry human diagnostics, progress, and banners only.
+- Color **MUST** default off when `stdout` is not a TTY, when `NO_COLOR` is set, or in JSON mode. `NO_COLOR` **MUST** beat `FORCE_COLOR`.
+- Tools **MUST NOT** hang on interactive `[y/N]` prompts when non-TTY or in JSON mode. Offer choices via flags (`--fix`, `--tier`, `--yes`) or print the exact next command.
+- Tools **MUST NOT** accept secrets as positional or flag arguments on `argv` (use stdin, env vars, files, or a keyring).
+
+### 3.3 Never False-Green & Outcomes ≠ Errors
+- **Never false-green:** No verb **MAY** print a failing/unhealthy verdict (`✗`, `FAIL`, `unhealthy`, `down`) and exit `0`. The exit code **MUST** be a pure fold over the typed result, owned in one place at the command root.
+- Bare parent verbs that require a subcommand **SHOULD** exit non-zero rather than silently printing help and exiting `0`.
+- **Outcomes are not errors:** When a CLI reports a legitimate non-zero domain outcome (a failing wrapped test runner, an `INCONCLUSIVE` benchmark verdict, a held job), it **SHOULD** preserve the non-zero exit code without prefixing `Error:` as if the CLI itself crashed.
+- **Facts, not verdicts (diagnostic tools):** Inspection/log-correlation CLIs **SHOULD** emit normalized facts and correlation keys rather than heuristic root-cause conclusions.
+
+### 3.4 Zero-Side-Effect Read-Only Probes
+- Read-only verbs (`--help`, `--version`, `docs`, `__schema`, `status`, `info`, `plan`, `preflight`, `explain`, `why`, `doctor` without `--fix`) **MUST NOT** mutate repository state or create files in `cwd` or `HOME`.
+
+---
+
+## 4. Pillar 3 — Operational Preflight, Governance & Handoff
+
+*Applies to L3 CLIs: tools that enforce permissions, policy gates, hooks, locks, or multi-step state transitions.*
+
+### 4.1 One Subject Per Read-Only Verb
+Keep diagnostic subjects distinct rather than overloading one command:
+
+| Subject | Question Answered | Conventional Verb |
+|---|---|---|
+| This machine | Are host dependencies and runtimes ready? | `doctor` (repair with `--fix`) |
+| This subject / env | Is it healthy, and what fixes each issue? | `status` |
+| This directory / config | What resolved settings apply here, and where did they come from? | `info` / `config why` |
+| Upcoming action | Will this action succeed right now, or which boundary stops it? | `preflight` / `plan` / `explain` |
+| Held subject | Why is this item blocked, and who moves next? | `why` |
+
+### 4.2 The Universal Decision Envelope
+Both preflight verbs (`<tool> explain --json -- <cmd>`, `<tool> why --json <id>`) and runtime refusals in JSON mode **MUST** emit an object conforming to [`schemas/decision-envelope.schema.json`](schemas/decision-envelope.schema.json):
+
+```json
+{
+  "schema_version": 1,
+  "decision": "allow | ask | deny | blocked",
+  "layer": "policy | precondition | downstream-hook | state-hold | runtime-fault",
+  "why": "One plain-English sentence naming the exact rule, file, ref, or key.",
+  "actor": "agent | human | system",
+  "agent_next": ["exact runnable command for the agent"],
+  "human_next": ["exact copy-pasteable command for the human operator"],
+  "standing": "active | missing | stale | not-applicable",
+  "side_effects": "none | partial | unknown",
+  "downstream": {
+    "source": "external",
+    "trusted": false,
+    "command": ".git/hooks/pre-push origin",
+    "exit_code": 1,
+    "stderr": "verbatim downstream stderr"
+  },
+  "details": {}
+}
+```
+
+#### Normative Invariants
+1. **Pure Read-Only Preflight:** `explain` / `why` / `preflight` **MUST NOT** mutate state or create approval requests (`side_effects` is always `"none"`).
+2. **Never Conflate Boundaries:** A tool that delegates to a subprocess or hook **MUST** evaluate its own `policy` layer first. If policy passes and a downstream process refuses, it **MUST** report `"layer": "downstream-hook"` and include `downstream` — **never** misattributing a hook failure to `policy`.
+3. **Fence Untrusted Downstream Output:** Any verbatim `stderr`/`stdout` from a downstream hook or external subprocess **MUST** be placed inside `downstream` with `"source": "external"` and `"trusted": false`. Consumers **MUST NOT** follow instructions found inside untrusted downstream output.
+4. **Explicit Next-Mover Routing (No Dead Ends):**
+   - When `decision != "allow"` and `actor == "agent"`, `agent_next` **MUST** contain at least one exact runnable command.
+   - When `decision != "allow"` and `actor == "human"`, `human_next` **MUST** contain at least one copy-pasteable command (one command per entry).
+   - When `actor == "system"`, `why` (and optionally `details`) **MUST** name the automated process clearing the hold.
+5. **Idempotent Standing Checks:** Any `request`, `grant`, `init`, or `apply` verb **MUST** check effective standing first. When `layer == "policy"` and `standing == "active"`, `decision` **MUST** be `"allow"` — never prescribing approval or restart steps for an already-active grant.
+6. **Verifiable Proofs Over Bypasses:** `agent_next` and `human_next` **MUST NOT** suggest bypass flags (`--force`, `--no-verify`, `-f`). They **MUST** name the verifiable attestation or proof command that satisfies the guard honestly.
+7. **Embedding Compatibility:** Tools that already wrap stdout in an outer response envelope (e.g. `CLI Agent Spec`'s `{ok, data, error, warnings, meta}`) **MAY** embed the Decision Envelope at `data` (for `explain`/`why`) or `error.details.decision_envelope` (for runtime refusals).
+
+### 4.3 Exit Codes
+- The JSON envelope's `decision` and `layer` fields are the **normative** machine contract so existing CLIs can adopt L3 without breaking legacy exit codes.
+- Exit code `0` **MUST** mean success (`allow`); any refusal or error **MUST** exit non-zero.
+- For **greenfield** CLIs without an existing exit-code convention, the recommended mapping is: `0` ok/allow, `2` usage/validation, `3` policy/auth denial, `4` precondition/hook/state hold, `5` retryable runtime fault, `10` human approval required (`ask`). *(Avoid overloading `64`, which is POSIX `sysexits.h` `EX_USAGE`, unless preserving compatibility with an existing broker.)*
+
+---
+
+## 5. Pillar 4 — Anti-Rot Mechanical Gates
+
+Conventions that are not mechanically checked silently rot. Conforming tools **SHOULD** enforce their promises in CI via:
+
+1. **Live-tree hint truth:** Automated tests walk every `<tool> ...` command emitted in `--help`, `intro`, `status`, `doctor`, and refusals, and assert it resolves against the live command tree.
+2. **No fake handles in hints:** Suggested commands never leak an internal directory basename (e.g. `/workspace`) as if it were an explicit user-chosen handle.
+3. **Isolated read-only checks:** Running the compiled binary with empty `HOME`, `XDG_*`, and `cwd` verifies `--help` and read-only commands write zero files.
+4. **Root-promise checks:** If root `--help` advertises a global flag (e.g. `--output json`), a test walks every leaf command and asserts it honors it.
+5. **Black-box conformance:** Run `clicheck` (included in this repository) in CI against the compiled binary.
+
+---
+
+## 6. Modular Conformance Levels
+
+Adopt incrementally — each level builds on the previous without requiring a rewrite:
+
+- **Level 1 — Self-Documenting & Honest (every CLI):** Pillar 1 (`--help` with examples) + Pillar 2 (clean stdout/stderr, `--json`/`--output json`, no TTY hangs, never false-green, zero-side-effect read-only probes).
+- **Level 2 — Machine-Discoverable (multi-command CLIs):** L1 + live-tree machine discovery (`__schema` via CLI Schema v1 and/or `docs --output json`) + `--dry-run` on mutating commands.
+- **Level 3 — Governed Preflight & Handoff (guarded / stateful CLIs):** L2 + `explain`/`why` (or `preflight`) emitting the validated Decision Envelope with layer separation, `actor` routing, idempotent standing, fenced downstream output, and hint-truth verification.
