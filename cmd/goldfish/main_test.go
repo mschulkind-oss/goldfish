@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mschulkind-oss/agent-cli-spec/internal/check"
+	"github.com/mschulkind-oss/goldfish/internal/check"
 )
 
 func TestInitStdoutAndFile(t *testing.T) {
@@ -41,15 +41,15 @@ func TestInitStdoutAndFile(t *testing.T) {
 	if code := run([]string{"init"}, &out, &errBuf); code != 0 {
 		t.Fatalf("init exited %d: %s", code, errBuf.String())
 	}
-	if _, err := os.Stat(filepath.Join(dir, "clicheck.json")); err != nil {
-		t.Fatalf("expected clicheck.json to exist: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "goldfish.json")); err != nil {
+		t.Fatalf("expected goldfish.json to exist: %v", err)
 	}
 
 	// Second run refuses to overwrite.
 	out.Reset()
 	errBuf.Reset()
 	if code := run([]string{"init"}, &out, &errBuf); code == 0 {
-		t.Fatalf("expected second init to fail when clicheck.json exists")
+		t.Fatalf("expected second init to fail when goldfish.json exists")
 	}
 	if !strings.Contains(errBuf.String(), "already exists") {
 		t.Errorf("expected 'already exists' message, got %q", errBuf.String())

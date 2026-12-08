@@ -9,10 +9,10 @@ import (
 )
 
 func TestSelfConformanceLevel3(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "clicheck")
-	build := exec.Command("go", "build", "-o", bin, "../../cmd/clicheck")
+	bin := filepath.Join(t.TempDir(), "goldfish")
+	build := exec.Command("go", "build", "-o", bin, "../../cmd/goldfish")
 	if out, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build clicheck: %v\n%s", err, out)
+		t.Fatalf("build goldfish: %v\n%s", err, out)
 	}
 
 	rep := Run(context.Background(), Options{
@@ -45,7 +45,7 @@ func TestSelfConformanceLevel3(t *testing.T) {
 				t.Errorf("FAIL %s: %s (fix: %s)", f.ID, f.Detail, f.Fix)
 			}
 		}
-		t.Fatalf("clicheck self-conformance failed (%d passed, %d failed)", rep.Passed, rep.Failed)
+		t.Fatalf("goldfish self-conformance failed (%d passed, %d failed)", rep.Passed, rep.Failed)
 	}
 }
 

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/mschulkind-oss/agent-cli-spec/internal/check"
+	"github.com/mschulkind-oss/goldfish/internal/check"
 )
 
 var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)

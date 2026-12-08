@@ -1,0 +1,47 @@
+# Goldfish
+
+> Build for humans and the agents will follow. Coding agents start every session with zero memory of your tool — and most humans forget your flags two weeks later too. Design CLIs anyone can pick up cold, compose cleanly, and trust on the first try.
+
+## Quick Start for Coding Agents
+
+1. **Design or retrofit a CLI:** Read `skills/goldfish/SKILL.md`.
+2. **Verify any binary (black-box, any language):**
+   ```bash
+   go run github.com/mschulkind-oss/goldfish/cmd/goldfish@latest check ./mycli --level 1
+   ```
+   Or install locally (`go install github.com/mschulkind-oss/goldfish/cmd/goldfish@latest`) and run `goldfish init` to scaffold `goldfish.json` for L2/L3 probes.
+3. **Go enforcement helpers (zero external dependencies, parser-agnostic):**
+   - `github.com/mschulkind-oss/goldfish/pkg/decision` — `DecisionEnvelope`, `Validate`, `ParseAndValidate`, `Render(w, jsonMode)`, `ExitCode`, and `ActionResult` (streaming human lines vs. single JSON object).
+   - `github.com/mschulkind-oss/goldfish/pkg/clitest` — `AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`.
+
+## Core Requirements by Conformance Level
+
+- **L1 (Self-Documenting, Composable & Honest):**
+  - Curated front-door `--help` (4–6 daily commands, ≥2 runnable examples, pointer to `docs`).
+  - Zero ANSI escapes when piped or `NO_COLOR=1`.
+  - Clean stdout/stderr separation (data on `stdout`, diagnostics on `stderr`), accept piped `stdin` where appropriate, never hang on non-TTY prompts.
+  - Zero filesystem side effects on read-only verbs (`--help`, `version`, `docs`, `__schema`, `status`, `doctor`, `explain`).
+  - Never false-green: unknown subcommands and failures exit non-zero.
+  - One typed struct renders human output, `--output json` / `--json`, and exit code.
+- **L2 (Machine-Discoverable):**
+  - Live-tree `<tool> __schema` (CLI Schema v1: `schemaVersion: 1`, `name`, `version`, `commands`) or `<tool> docs --output json`.
+- **L3 (Governed Preflight & Handoff):**
+  - Read-only `explain` / `why` emitting a `DecisionEnvelope` (`schemas/decision-envelope.schema.json`).
+  - Separates `layer` (`policy | precondition | downstream-hook | state-hold | runtime-fault`) from `actor` (`agent | human | system`).
+  - Names runnable `agent_next` / `human_next` commands, never suggests `--force` or `--no-verify`, and fences external stderr with `downstream.trusted = false`.
+
+## Packaging Rule (YOLO Packs, Claude Plugins, `AGENTS.md`)
+
+- Keep always-loaded briefings to **1–3 lines** (what the tool is for, when to use it, and `<tool> --help` / `<tool> docs --output json`).
+- Never copy flag tables into briefings — let the live binary own the reference.
+- Put multi-step workflows in on-demand skills (`skills/<name>/SKILL.md`).
+
+## Key Files
+
+- `SPEC.md` — Full normative specification (L1–L3).
+- `skills/goldfish/SKILL.md` — Concise authoring skill for agents.
+- `schemas/decision-envelope.schema.json` — Draft-07 JSON Schema for Decision Envelopes.
+- `examples/` — Verified Decision Envelope fixtures.
+- `cmd/goldfish/` — Black-box conformance runner (`check`, `init`, `explain`, `docs`, `version`, `__schema`).
+- `pkg/decision/` — Go Decision Envelope + `ActionResult` helpers.
+- `pkg/clitest/` — Go `testing.T` anti-rot helpers.

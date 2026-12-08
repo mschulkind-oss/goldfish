@@ -7,7 +7,7 @@ setup:
     go install honnef.co/go/tools/cmd/staticcheck@latest
 
 install:
-    go install ./cmd/clicheck
+    go install ./cmd/goldfish
 
 format:
     go fmt ./...

@@ -1,15 +1,15 @@
 version: 2
 
-project_name: agent-cli-spec
+project_name: goldfish
 
 before:
   hooks:
     - go test ./...
 
 builds:
-  - id: clicheck
-    main: ./cmd/clicheck
-    binary: clicheck
+  - id: goldfish
+    main: ./cmd/goldfish
+    binary: goldfish
     env:
       - CGO_ENABLED=0
     goos:
@@ -38,16 +38,16 @@ changelog:
       - "^chore:"
 
 brews:
-  - name: agent-cli-spec
+  - name: goldfish
     repository:
       owner: mschulkind-oss
       name: homebrew-tap
       token: "{{ .Env.HOMEBREW_TAP_TOKEN }}"
     directory: Formula
-    homepage: "https://github.com/mschulkind-oss/agent-cli-spec"
-    description: "Specification, schema, and black-box conformance runner for agent-operable CLIs"
+    homepage: "https://github.com/mschulkind-oss/goldfish"
+    description: "Specification, schema, and conformance runner for CLIs humans and agents can use cold"
     license: "Apache-2.0"
     install: |
-      bin.install "clicheck"
+      bin.install "goldfish"
     test: |
-      system "#{bin}/clicheck", "--help"
+      system "#{bin}/goldfish", "--help"

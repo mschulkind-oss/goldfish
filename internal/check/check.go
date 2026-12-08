@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mschulkind-oss/agent-cli-spec/pkg/decision"
+	"github.com/mschulkind-oss/goldfish/pkg/decision"
 )
 
 var ansiRe = regexp.MustCompile(`\x1b\[[0-9;]*[a-zA-Z]`)
@@ -126,7 +126,7 @@ type isolatedResult struct {
 }
 
 func runIsolated(ctx context.Context, bin string, args []string, timeout time.Duration, useCallerCwd bool) isolatedResult {
-	base, err := os.MkdirTemp("", "clicheck-*")
+	base, err := os.MkdirTemp("", "goldfish-*")
 	if err != nil {
 		return isolatedResult{runErr: err}
 	}
@@ -270,7 +270,7 @@ func runL1(ctx context.Context, bin string, timeout time.Duration, add func(Find
 	}
 
 	// 5. Unknown subcommand exits non-zero (never false-green on typos).
-	unkRes := runIsolated(ctx, bin, []string{"__clicheck_nonexistent_subcommand_xyz"}, timeout, false)
+	unkRes := runIsolated(ctx, bin, []string{"__goldfish_nonexistent_subcommand_xyz"}, timeout, false)
 	if unkRes.runErr == nil && unkRes.exitCode != 0 && len(unkRes.written) == 0 {
 		add(Finding{
 			ID:     "l1-unknown-subcommand-nonzero",

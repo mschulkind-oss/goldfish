@@ -8,15 +8,15 @@ import (
 
 func buildSelfBinary(t *testing.T) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "clicheck")
-	cmd := exec.Command("go", "build", "-o", bin, "../../cmd/clicheck")
+	bin := filepath.Join(t.TempDir(), "goldfish")
+	cmd := exec.Command("go", "build", "-o", bin, "../../cmd/goldfish")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("build clicheck: %v\n%s", err, out)
+		t.Fatalf("build goldfish: %v\n%s", err, out)
 	}
 	return bin
 }
 
-func TestHelpersAgainstClicheck(t *testing.T) {
+func TestHelpersAgainstGoldfish(t *testing.T) {
 	bin := buildSelfBinary(t)
 
 	stdout, _, code := AssertZeroSideEffects(t, bin, "--help")
@@ -26,9 +26,9 @@ func TestHelpersAgainstClicheck(t *testing.T) {
 	AssertNoANSI(t, stdout)
 
 	AssertHintsResolve(t, bin, []string{
-		"clicheck check yolo --level 1",
-		"clicheck docs --output json",
-		"clicheck version",
+		"goldfish check yolo --level 1",
+		"goldfish docs --output json",
+		"goldfish version",
 	})
 
 	AssertConformance(t, ConformanceOptions{

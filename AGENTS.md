@@ -1,4 +1,4 @@
-# Agent-Operable CLI Specification
+# Goldfish
 
 Repo-specific architecture, commands, and constraints.
 
@@ -7,24 +7,26 @@ Repo-specific architecture, commands, and constraints.
 - **`SPEC.md`** — Normative Four-Pillar specification (L1–L3 conformance levels).
 - **`schemas/decision-envelope.schema.json`** — JSON Schema (draft-07) for the operational Decision Envelope.
 - **`examples/`** — Worked Decision Envelope fixtures validated by `scripts/validate_examples.py`.
-- **`cmd/clicheck/`** — Zero-dependency Go black-box conformance runner (`clicheck`) that dogfoods `SPEC.md` itself.
+- **`cmd/goldfish/`** — Zero-dependency Go black-box conformance runner (`goldfish`) that dogfoods `SPEC.md` itself.
 - **`internal/check/`** — Black-box probe engine for L1–L3 checks.
 - **`pkg/decision/`** — Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper.
 - **`pkg/clitest/`** — Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`).
-- **`skills/agent-cli-design/SKILL.md`** — Agent authoring skill covering bare-`PATH` self-teaching, minimal briefings/skills, structured refusals, and `clicheck` gates.
-- **`roadmap.md`** — Priority order and open architecture rulings (`OQ-1`–`OQ-3`).
+- **`skills/goldfish/SKILL.md`** — Agent authoring skill covering bare-`PATH` self-teaching, composability, minimal briefings/skills, structured refusals, and `goldfish` gates.
+- **`pack.toml`** + **`programs/goldfish/run`** + **`briefing/goldfish.md`** — YOLO pack delivering the skill, minimal briefing, and self-building `goldfish` binary on `PATH`.
+- **`llms.txt`** — Compact agent-facing entry point at repo root.
+- **`roadmap.md`** — Priority order and settled architecture rulings (`OQ-1`–`OQ-3`).
 
 ## Commands
 
-- `just check` — Format, lint (`go vet` + `staticcheck` if installed), and run Go + Python example tests.
+- `just check` — Format, lint (`go vet` + `staticcheck`), and run Go + Python example tests.
 - `just check-ci` — Read-only verification gate used in CI (`gofmt -l`, `go vet`, `staticcheck`, `go test`, `scripts/validate_examples.py`).
 - `just test` — Run `go test ./...` and `python3 scripts/validate_examples.py`.
 - `just done` — Format and run `just check`.
-- `go run ./cmd/clicheck check <bin> --level 1` — Run black-box conformance probes against a binary on `PATH`.
+- `go run ./cmd/goldfish check <bin> --level 1` — Run black-box conformance probes against a binary on `PATH`.
 
 ## Design Constraints
 
-- **Zero runtime dependencies in Go.** Keep `go.mod` stdlib-only so `clicheck` and future `pkg/` helpers can be imported anywhere without dependency bloat.
+- **Zero runtime dependencies in Go.** Keep `go.mod` stdlib-only so `goldfish` and `pkg/` helpers can be imported anywhere without dependency bloat.
 - **No CLI parser framework.** Do not introduce Cobra, Kong, or similar frameworks — enforcement packages must stay parser-agnostic.
-- **Dogfood the spec.** `clicheck` itself must pass its own L1–L3 conformance checks (curated `--help`, zero side effects on read-only probes, honest `--output json`, no unrequested ANSI).
-- **Schema and examples stay in lockstep.** Any change to `schemas/decision-envelope.schema.json` must update `examples/`, `internal/envelope/`, and `scripts/validate_examples.py` in the same commit.
+- **Dogfood the spec.** `goldfish` itself must pass its own L1–L3 conformance checks (curated `--help`, zero side effects on read-only probes, honest `--output json`, no unrequested ANSI).
+- **Schema and examples stay in lockstep.** Any change to `schemas/decision-envelope.schema.json` must update `examples/`, `pkg/decision/`, and `scripts/validate_examples.py` in the same commit.

@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/mschulkind-oss/agent-cli-spec/internal/check"
-	"github.com/mschulkind-oss/agent-cli-spec/pkg/decision"
+	"github.com/mschulkind-oss/goldfish/internal/check"
+	"github.com/mschulkind-oss/goldfish/pkg/decision"
 )
 
 const version = "0.2.0-dev"
@@ -30,36 +30,36 @@ var commands = []commandSpec{
 		Name:    "check",
 		Group:   "Verify a CLI",
 		Short:   "Run black-box conformance checks against a binary (levels 1-3)",
-		Usage:   "clicheck check <binary> [--level 1|2|3] [--probes file.json] [--timeout 10s] [--output table|json]",
-		Example: "clicheck check yolo --level 1\n  clicheck check ./mytool --level 3 --probes probes.json --output json",
+		Usage:   "goldfish check <binary> [--level 1|2|3] [--probes file.json] [--timeout 10s] [--output table|json]",
+		Example: "goldfish check yolo --level 1\n  goldfish check ./mytool --level 3 --probes goldfish.json --output json",
 	},
 	{
 		Name:    "init",
 		Group:   "Verify a CLI",
-		Short:   "Write a starter clicheck.json probe config in the current directory",
-		Usage:   "clicheck init [--stdout]",
-		Example: "clicheck init\n  clicheck init --stdout",
+		Short:   "Write a starter goldfish.json probe config in the current directory",
+		Usage:   "goldfish init [--stdout]",
+		Example: "goldfish init\n  goldfish init --stdout",
 	},
 	{
 		Name:    "explain",
 		Group:   "Preflight",
 		Short:   "Read-only preflight check emitting a DecisionEnvelope",
-		Usage:   "clicheck explain [--json] -- <command...>",
-		Example: "clicheck explain --json -- check yolo --level 1\n  clicheck explain --json -- check nonexistent --level 1",
+		Usage:   "goldfish explain [--json] -- <command...>",
+		Example: "goldfish explain --json -- check yolo --level 1\n  goldfish explain --json -- check nonexistent --level 1",
 	},
 	{
 		Name:    "docs",
 		Group:   "Learn more",
 		Short:   "List every command grouped by task (--output json for agents)",
-		Usage:   "clicheck docs [--output table|json]",
-		Example: "clicheck docs\n  clicheck docs --output json",
+		Usage:   "goldfish docs [--output table|json]",
+		Example: "goldfish docs\n  goldfish docs --output json",
 	},
 	{
 		Name:    "version",
 		Group:   "Learn more",
 		Short:   "Print version information",
-		Usage:   "clicheck version [--output table|json]",
-		Example: "clicheck version\n  clicheck version --output json",
+		Usage:   "goldfish version [--output table|json]",
+		Example: "goldfish version\n  goldfish version --output json",
 	},
 }
 
@@ -90,16 +90,16 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "explain":
 		return runExplain(args[1:], stdout, stderr)
 	default:
-		fmt.Fprintf(stderr, "unknown command %q\nRun 'clicheck docs' to list every command.\n", args[0])
+		fmt.Fprintf(stderr, "unknown command %q\nRun 'goldfish docs' to list every command.\n", args[0])
 		return 2
 	}
 }
 
 func printRootHelp(w io.Writer) {
-	fmt.Fprintln(w, "clicheck — black-box conformance runner for self-documenting & governed CLIs.")
+	fmt.Fprintln(w, "goldfish — conformance runner for CLIs humans and agents can use cold.")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Usage:")
-	fmt.Fprintln(w, "  clicheck <command> [flags]")
+	fmt.Fprintln(w, "  goldfish <command> [flags]")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Common commands:")
 	for _, c := range commands {
@@ -107,19 +107,19 @@ func printRootHelp(w io.Writer) {
 	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Examples:")
-	fmt.Fprintln(w, "  clicheck check yolo --level 1")
-	fmt.Fprintln(w, "  clicheck check ./mytool --level 3 --probes probes.json --output json")
-	fmt.Fprintln(w, "  clicheck docs --output json")
+	fmt.Fprintln(w, "  goldfish check yolo --level 1")
+	fmt.Fprintln(w, "  goldfish check ./mytool --level 3 --probes goldfish.json --output json")
+	fmt.Fprintln(w, "  goldfish docs --output json")
 	fmt.Fprintln(w)
-	fmt.Fprintln(w, "Run 'clicheck <command> --help' for command flags, or 'clicheck docs' for the full index.")
+	fmt.Fprintln(w, "Run 'goldfish <command> --help' for command flags, or 'goldfish docs' for the full index.")
 }
 
 func runSchema(stdout io.Writer) int {
 	doc := map[string]any{
 		"schemaVersion":        1,
-		"name":                 "clicheck",
+		"name":                 "goldfish",
 		"version":              version,
-		"description":          "Black-box conformance runner for self-documenting & governed CLIs",
+		"description":          "Conformance runner for CLIs humans and agents can use cold",
 		"reservedMetaCommands": []string{"__schema"},
 		"commands":             commands,
 	}
@@ -144,10 +144,10 @@ func runVersion(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if *asJSON || *outputFmt == "json" {
-		_ = json.NewEncoder(stdout).Encode(map[string]string{"name": "clicheck", "version": version})
+		_ = json.NewEncoder(stdout).Encode(map[string]string{"name": "goldfish", "version": version})
 		return 0
 	}
-	fmt.Fprintf(stdout, "clicheck %s\n", version)
+	fmt.Fprintf(stdout, "goldfish %s\n", version)
 	return 0
 }
 
@@ -212,7 +212,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("check", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	level := fs.Int("level", 1, "Conformance level to check (1, 2, or 3)")
-	probesPath := fs.String("probes", "", "Path to JSON probe file for L2/L3 checks (auto-loads ./clicheck.json if present)")
+	probesPath := fs.String("probes", "", "Path to JSON probe file for L2/L3 checks (auto-loads ./goldfish.json if present)")
 	timeoutStr := fs.String("timeout", "10s", "Per-probe timeout duration (e.g. 5s, 30s)")
 	outputFmt := fs.String("output", "table", "Output format: table or json")
 	asJSON := fs.Bool("json", false, "Shorthand for --output json")
@@ -220,7 +220,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if binary == "" {
-		fmt.Fprintln(stderr, "missing <binary> argument\nUsage: clicheck check <binary> [--level 1|2|3] [--probes file.json] [--timeout 10s] [--output table|json]")
+		fmt.Fprintln(stderr, "missing <binary> argument\nUsage: goldfish check <binary> [--level 1|2|3] [--probes file.json] [--timeout 10s] [--output table|json]")
 		return 2
 	}
 
@@ -232,8 +232,8 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 
 	effectiveProbesPath := *probesPath
 	if effectiveProbesPath == "" && *level >= 2 {
-		if _, err := os.Stat("clicheck.json"); err == nil {
-			effectiveProbesPath = "clicheck.json"
+		if _, err := os.Stat("goldfish.json"); err == nil {
+			effectiveProbesPath = "goldfish.json"
 		}
 	}
 
@@ -264,7 +264,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		enc.SetIndent("", "  ")
 		_ = enc.Encode(rep)
 	} else {
-		fmt.Fprintf(stdout, "clicheck %s (level %d)\n", rep.Binary, rep.Level)
+		fmt.Fprintf(stdout, "goldfish %s (level %d)\n", rep.Binary, rep.Level)
 		for _, f := range rep.Findings {
 			mark := "PASS"
 			if !f.OK {
@@ -287,7 +287,7 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 func runInit(args []string, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("init", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	toStdout := fs.Bool("stdout", false, "Print starter clicheck.json to stdout instead of writing a file")
+	toStdout := fs.Bool("stdout", false, "Print starter goldfish.json to stdout instead of writing a file")
 	fs.Usage = func() {
 		printCmdHelp(stdout, "init")
 	}
@@ -323,9 +323,9 @@ func runInit(args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	const target = "clicheck.json"
+	const target = "goldfish.json"
 	if _, err := os.Stat(target); err == nil {
-		fmt.Fprintf(stderr, "%s already exists; remove it or run 'clicheck init --stdout' to preview.\n", target)
+		fmt.Fprintf(stderr, "%s already exists; remove it or run 'goldfish init --stdout' to preview.\n", target)
 		return 1
 	}
 	if err := os.WriteFile(target, raw, 0o644); err != nil {
@@ -366,7 +366,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 				Layer:         "precondition",
 				Why:           fmt.Sprintf("Target binary %q is not executable or not found on PATH.", bin),
 				Actor:         "agent",
-				AgentNext:     []string{"clicheck docs"},
+				AgentNext:     []string{"goldfish docs"},
 				HumanNext:     []string{},
 				Standing:      "missing",
 				SideEffects:   "none",
@@ -378,7 +378,7 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 				Layer:         "precondition",
 				Why:           fmt.Sprintf("Target binary %q is resolvable and ready for black-box conformance checking.", bin),
 				Actor:         "agent",
-				AgentNext:     []string{fmt.Sprintf("clicheck check %s --level 1", bin)},
+				AgentNext:     []string{fmt.Sprintf("goldfish check %s --level 1", bin)},
 				HumanNext:     []string{},
 				Standing:      "active",
 				SideEffects:   "none",
@@ -389,9 +389,9 @@ func runExplain(args []string, stdout, stderr io.Writer) int {
 			SchemaVersion: 1,
 			Decision:      "deny",
 			Layer:         "precondition",
-			Why:           "Expected 'clicheck explain --json -- check <binary>'.",
+			Why:           "Expected 'goldfish explain --json -- check <binary>'.",
 			Actor:         "agent",
-			AgentNext:     []string{"clicheck explain --json -- check yolo"},
+			AgentNext:     []string{"goldfish explain --json -- check yolo"},
 			HumanNext:     []string{},
 			Standing:      "not-applicable",
 			SideEffects:   "none",

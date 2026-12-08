@@ -1,63 +1,72 @@
-# Agent-Operable CLI Specification
+# Goldfish
 
-> **Status:** Active research & architecture design (2026-12-06).
+**Design CLIs for users with zero memory.**
 
-A working specification, schema, and conformance toolkit for **self-documenting, honest, agent-and-human CLIs**.
+Every coding agent starts a fresh session with no idea how your tool works. Most humans forget your flags two weeks later, too. When a CLI hides features, dumps thirty subcommands into `--help`, or fails vaguely, you end up debugging *how to use the tool* instead of getting the value out of it.
 
-## Thesis
+**Build for humans and the agents will follow.** A plain binary on `PATH` needs no MCP server, no background daemon, and no always-on prompt bloat — humans can run it directly in a terminal, pipe tools together, and hand the exact same binary to an agent.
 
-Most tools do not need an MCP server. A binary on `PATH` has zero startup context tax, zero server lifecycle, and native shell composability — *if* it is built to be self-documenting, honest about state and failures, and explicit about who moves next.
+Goldfish is a small, practical standard (plus an agent skill, zero-dependency Go helpers, and a black-box conformance runner) built around two ideas:
 
-Auditing both the 2026 external spec landscape (`CLI Schema v1`, `CLI Agent Spec`, `Machine Mode / AOI-CLI`, `aclig.dev`) and production Go/Python developer CLIs (including `yolo-jail` and `tillr`) surfaced four coupled pillars:
-
-1. **Progressive, Live-Tree Self-Documentation** — Curated front-door `--help`, opt-in `intro` tour, complete grouped `docs [topic]` (`--output json`), generated `docs --reference` / `__schema` (aligned with CLI Schema v1), and embedded `skill`s — all derived from the live command tree so nothing drifts.
-2. **Honest Single-Source Projection** — One typed value renders human table, `--output json`, and process exit code; `actionResult` for streaming/JSON action verbs; never false-green; outcomes are not printed as errors; zero-side-effect read-only probes.
-3. **Operational Preflight, Governance & Handoff** — One subject per read-only verb (`doctor` vs `status` vs `info` vs `preflight`/`plan` vs `explain`/`why`); a unified **Decision Envelope** separating `policy` vs `precondition` vs `downstream-hook` vs `state-hold` vs `runtime-fault`, routing `actor` (`agent | human | system`), checking idempotent `standing`, fencing untrusted downstream stderr (`trusted: false`), and prescribing verifiable proofs over bypass flags.
-4. **Anti-Rot Mechanical Gates** — Live-tree hint truth tests, isolated empty-`HOME`/`cwd` read-only tests, root-promise tests, and a black-box conformance runner.
+1. **The binary carries the weight.** Point an agent (or a forgetful human) at a tool on `PATH` and it teaches itself cleanly: a short front-door `--help` with real examples, a complete `docs` index (`--output json` / `__schema`), clean pipe composability, honest exit codes, zero side effects on read-only commands, and clear next steps when something blocks or needs a human.
+2. **Packages stay tiny.** When you ship a tool as a YOLO pack, Claude plugin, or `AGENTS.md` note, inject a 1–3 line briefing and put workflows in on-demand skills. Never copy flag tables into prompts — the live binary is the source of truth.
 
 ## Install
 
 ### Homebrew (recommended)
 
 ```bash
-brew install mschulkind-oss/tap/agent-cli-spec
+brew install mschulkind-oss/tap/goldfish
 ```
 
 ### Go
 
 ```bash
-go install github.com/mschulkind-oss/agent-cli-spec/cmd/clicheck@latest
+go install github.com/mschulkind-oss/goldfish/cmd/goldfish@latest
 ```
 
 ### From source
 
 ```bash
-git clone https://github.com/mschulkind-oss/agent-cli-spec
-cd agent-cli-spec
+git clone https://github.com/mschulkind-oss/goldfish
+cd goldfish
 mise install
 just install
+```
+
+### As a YOLO pack or Claude plugin
+
+Add this repository as a YOLO pack (ships the `goldfish` skill, a 2-line briefing, and the self-building `goldfish` binary on `PATH`), load it as a Claude plugin via `.claude-plugin/plugin.json`, or point any agent at [`llms.txt`](llms.txt).
+
+## Quick Check
+
+Run black-box conformance checks against any binary on `PATH` (Go, Python, Rust, Bash — anything):
+
+```bash
+goldfish check ./mycli --level 1
+goldfish init
+goldfish check ./mycli --level 3 --probes goldfish.json
 ```
 
 ## Repository Map
 
 | Path | Purpose |
 |---|---|
-| [`roadmap.md`](roadmap.md) | **Living roadmap**: priority order, open rulings (`OQ-1`–`OQ-3`), and release milestones for the next agent. |
-| [`docs/design/distribution-and-enforcement.md`](docs/design/distribution-and-enforcement.md) | **Architecture design**: `clicheck` linter, zero-parser Go enforcement helpers (`pkg/decision`, `pkg/clitest`), YOLO pack, and static webpage + `/llms.txt` (with companion [plan seed](docs/design/distribution-and-enforcement-plan.md)). |
-| [`SPEC.md`](SPEC.md) | **v0.2 Draft Specification**: the Four Pillars and modular L1–L3 conformance levels. |
-| [`cmd/clicheck/`](cmd/clicheck/) | **`clicheck`** — zero-dependency Go black-box conformance runner (levels 1–3) that dogfoods the spec itself. |
+| [`llms.txt`](llms.txt) | Compact agent-facing summary and quick start. |
+| [`SPEC.md`](SPEC.md) | Normative specification (L1–L3 conformance levels). |
+| [`skills/goldfish/SKILL.md`](skills/goldfish/SKILL.md) | Agent authoring skill for building and retrofitting Goldfish CLIs. |
+| [`pack.toml`](pack.toml) | YOLO pack manifest (skill, minimal briefing, and self-building `goldfish` launcher). |
+| [`cmd/goldfish/`](cmd/goldfish/) | **`goldfish`** — zero-dependency Go black-box conformance runner (L1–L3) that dogfoods the spec itself. |
 | [`pkg/decision/`](pkg/decision/) | Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper. |
 | [`pkg/clitest/`](pkg/clitest/) | Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`). |
-| [`skills/agent-cli-design/SKILL.md`](skills/agent-cli-design/SKILL.md) | Agent authoring skill for building self-teaching CLIs, minimal briefings/skills, and `clicheck` gates. |
-| [`docs/research/agent-cli-landscape.md`](docs/research/agent-cli-landscape.md) | 2026 external prior-art survey (`CLI Schema v1`, `CLI Agent Spec`, `Machine Mode`, `aclig.dev`, `ACLI`, `gws`), empirical failure studies (UCL/Nanjing trajectory study, Machine Mode 16-CLI probe), and verdicts. |
-| [`docs/brainstorming/direction.md`](docs/brainstorming/direction.md) | Costed, ranked evaluation of 6 candidate directions, standing axioms, and open threads. |
-| [`schemas/decision-envelope.schema.json`](schemas/decision-envelope.schema.json) | JSON Schema (draft-07) for the operational Decision Envelope (preflight & runtime refusals). |
-| [`examples/`](examples/) | Worked Decision Envelope JSON fixtures covering downstream-hook refusals, active standing, human approval, and system state holds. |
-| [`scripts/validate_examples.py`](scripts/validate_examples.py) | Zero-dependency validator verifying all positive and negative Decision Envelope test cases. |
+| [`schemas/decision-envelope.schema.json`](schemas/decision-envelope.schema.json) | JSON Schema (draft-07) for structured preflight and refusal envelopes. |
+| [`examples/`](examples/) | Worked Decision Envelope JSON fixtures verified by [`scripts/validate_examples.py`](scripts/validate_examples.py). |
+| [`roadmap.md`](roadmap.md) | Current status, settled architecture rulings, and next milestones. |
+| [`docs/research/agent-cli-landscape.md`](docs/research/agent-cli-landscape.md) | 2026 prior-art survey (`CLI Schema v1`, `CLI Agent Spec`, `Machine Mode`, `aclig.dev`) and empirical failure studies. |
 
-## Verification
+## Development
 
 ```bash
 just done
-go run ./cmd/clicheck check yolo --level 1
+go run ./cmd/goldfish check yolo --level 1
 ```

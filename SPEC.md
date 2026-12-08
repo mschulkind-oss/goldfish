@@ -1,6 +1,6 @@
-# Self-Documenting & Governed CLI Specification — v0.2 Draft
+# Goldfish Specification — v0.2 Draft
 
-> **Goal:** Make any command-line tool learnable, honest, preflightable, and safely operable by both humans and AI agents knowing **only the binary's name** — with zero startup context tax, zero flag-parser lock-in, and mechanical CI verification.
+> **Goal:** *Build for humans and the agents will follow.* Make any command-line tool learnable, composable, honest, and safely operable by anyone picking it up cold — knowing **only the binary's name** — with zero startup context tax, zero flag-parser lock-in, and mechanical CI verification.
 
 The keywords **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT**, and **MAY** are used as defined in RFC 2119.
 
@@ -59,11 +59,12 @@ It deliberately **composes** with existing standards rather than duplicating the
 - Every query verb **SHOULD** construct a single plain typed value once and project it into human output (table/prose) or machine JSON (`--output json` or `--json`) through one shared renderer, so human and machine surfaces cannot drift.
 - Mutating/action verbs **SHOULD** report progress through a single structured accumulator (e.g. `verb`, `target`, `steps: [{message, status}]`, `fields: {}`) that streams human lines in terminal mode and emits one valid JSON document in JSON mode.
 
-### 3.2 Stream Hygiene & Non-Interactive Safety
-- `stdout` **MUST** contain primary output only. In JSON mode, `stdout` **MUST** be valid UTF-8 JSON and nothing else (no ANSI escapes, spinners, or banners).
+### 3.2 Stream Hygiene, Composability & Non-Interactive Safety
+- `stdout` **MUST** contain primary output only — no banners, spinners, or status prose mixed in — so `toolA | toolB` and `$(toolA ...)` compose cleanly. In JSON mode, `stdout` **MUST** be valid UTF-8 JSON (or NDJSON for streams) and nothing else.
 - `stderr` **MUST** carry human diagnostics, progress, and banners only.
+- Verbs that consume text or structured input **SHOULD** accept piped `stdin` (and `-` as a file path) rather than forcing callers to create temporary files.
 - Color **MUST** default off when `stdout` is not a TTY, when `NO_COLOR` is set, or in JSON mode. `NO_COLOR` **MUST** beat `FORCE_COLOR`.
-- Tools **MUST NOT** hang on interactive `[y/N]` prompts when non-TTY or in JSON mode. Offer choices via flags (`--fix`, `--tier`, `--yes`) or print the exact next command.
+- Tools **MUST NOT** hang on interactive `[y/N]` prompts when `stdin` is not a TTY or in JSON mode. Offer choices via flags (`--fix`, `--tier`, `--yes`) or fail fast with the exact next command.
 - Tools **MUST NOT** accept secrets as positional or flag arguments on `argv` (use stdin, env vars, files, or a keyring).
 
 ### 3.3 Never False-Green & Outcomes ≠ Errors

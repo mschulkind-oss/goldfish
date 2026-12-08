@@ -1,0 +1,12 @@
+name = "goldfish"
+description = "Goldfish CLI design skill, minimal briefing, and the self-building goldfish conformance runner."
+
+[[skills]]
+
+[[briefing]]
+
+[[program]]
+bin = "goldfish"
+via = "pack"
+from = "programs/goldfish"
+run = "run"

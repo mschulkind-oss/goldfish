@@ -1,0 +1,59 @@
+#!/bin/sh
+# goldfish -- self-building launcher for the goldfish YOLO pack.
+# Builds cmd/goldfish once per source hash into XDG_CACHE_HOME and execs it
+# in the caller's exact working directory without changing cwd.
+set -eu
+
+resolve_script() {
+    p="$1"
+    while [ -L "$p" ]; do
+        t=$(readlink "$p")
+        case "$t" in
+            /*) p="$t" ;;
+            *)  p="$(dirname "$p")/$t" ;;
+        esac
+    done
+    (cd "$(dirname "$p")" && pwd)
+}
+
+if [ -n "${GOLDFISH_SOURCE_ROOT:-}" ]; then
+    src_root="$GOLDFISH_SOURCE_ROOT"
+else
+    script_dir=$(resolve_script "$0")
+    src_root=$(cd "$script_dir/../.." && pwd)
+fi
+
+if [ ! -f "$src_root/go.mod" ] || [ ! -d "$src_root/cmd/goldfish" ]; then
+    echo "goldfish launcher: could not locate Go module at $src_root" >&2
+    exit 1
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+    hash_cmd="sha256sum"
+else
+    hash_cmd="shasum -a 256"
+fi
+
+src_hash=$(
+    (
+        go version 2>/dev/null || true
+        cd "$src_root"
+        for f in go.mod cmd/goldfish/*.go internal/check/*.go pkg/decision/*.go; do
+            [ -f "$f" ] && $hash_cmd "$f"
+        done
+    ) | $hash_cmd | awk '{print $1}' | cut -c1-16
+)
+
+cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/goldfish/bin"
+bin_path="$cache_root/goldfish-$src_hash"
+
+if [ ! -x "$bin_path" ]; then
+    mkdir -p "$cache_root"
+    tmp_bin="$cache_root/.goldfish-$src_hash.$$"
+    trap 'rm -f "$tmp_bin"' EXIT INT TERM
+    (cd "$src_root" && go build -o "$tmp_bin" ./cmd/goldfish)
+    mv "$tmp_bin" "$bin_path"
+    trap - EXIT INT TERM
+fi
+
+exec "$bin_path" "$@"

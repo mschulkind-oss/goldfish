@@ -1,0 +1,6 @@
+{
+  "name": "goldfish",
+  "version": "0.2.0",
+  "description": "Goldfish: design CLIs that humans and coding agents can pick up cold and use smoothly.",
+  "skills": "./skills"
+}
