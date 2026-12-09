@@ -63,7 +63,7 @@ It deliberately **composes** with existing standards rather than duplicating the
 - `stdout` **MUST** contain primary output only — no banners, spinners, or status prose mixed in — so `toolA | toolB` and `$(toolA ...)` compose cleanly. In JSON mode, `stdout` **MUST** be valid UTF-8 JSON (or NDJSON for streams) and nothing else.
 - `stderr` **MUST** carry human diagnostics, progress, and banners only.
 - Verbs that consume text or structured input **SHOULD** accept piped `stdin` (and `-` as a file path) rather than forcing callers to create temporary files.
-- Color **MUST** default off when `stdout` is not a TTY, when `NO_COLOR` is set, or in JSON mode. `NO_COLOR` **MUST** beat `FORCE_COLOR`.
+- Color **MUST** default off when the target output stream (`stdout` for primary output, `stderr` for progress/diagnostics) is not a TTY, when `NO_COLOR` is set, or in JSON mode. `NO_COLOR` **MUST** beat `FORCE_COLOR`.
 - Tools **MUST NOT** hang on interactive `[y/N]` prompts when `stdin` is not a TTY or in JSON mode. Offer choices via flags (`--fix`, `--tier`, `--yes`) or fail fast with the exact next command.
 - Tools **MUST NOT** accept secrets as positional or flag arguments on `argv` (use stdin, env vars, files, or a keyring).
 
@@ -75,6 +75,12 @@ It deliberately **composes** with existing standards rather than duplicating the
 
 ### 3.4 Zero-Side-Effect Read-Only Probes
 - Read-only verbs (`--help`, `--version`, `docs`, `__schema`, `status`, `info`, `plan`, `preflight`, `explain`, `why`, `doctor` without `--fix`) **MUST NOT** mutate repository state or create files in `cwd` or `HOME`.
+
+### 3.5 Long-Running & Parallel Commands (Guidance)
+- Commands that take more than a few seconds or run work in parallel **SHOULD** emit signs of life (active step, progress counts, elapsed timing) on `stderr` rather than sitting silent or dumping interleaved raw logs.
+- Commands **SHOULD** summarize outcomes cleanly on completion (pass/fail counts, elapsed or per-step timing) and, on failure, point to a persisted full log path or support `--verbose` / debug logging so humans and agents can diagnose issues without re-running blind.
+- Animated redraws (spinners, rolling tails, in-place progress) **MUST** fall back to clean, line-oriented plain output when `stderr` is not a TTY or `NO_COLOR` is set, and **SHOULD** be suppressed in JSON mode so machine callers stay quiet and parseable.
+- Visual presentation (color palettes, spinners, stacked live-tail layouts) is **MAY** — discretionary craft, never a conformance `MUST`.
 
 ---
 

@@ -30,7 +30,7 @@ Assume the user or agent only knows the binary's name. Every capability must be 
    - **Never false-green:** unknown subcommands, missing args, and failed actions must exit non-zero (e.g., `2` for usage, `1` for runtime fault, `4` for policy/precondition refusal).
    - **Composable pipes:** keep `stdout` strictly data (no banners, spinners, or status prose) and route diagnostics to `stderr`. Accept piped `stdin` (and `-`) where a verb takes input, and never hang waiting on interactive prompts when `stdin` is not a TTY.
    - **Action verb duality:** stream human progress lines in table mode, but buffer them and emit *one* strict UTF-8 JSON object in JSON mode (see `pkg/decision.ActionResult`).
-   - **Clean pipes:** emit zero ANSI escape sequences when stdout is not a TTY or `NO_COLOR` is set.
+   - **Clean pipes:** emit zero ANSI escape sequences when the target stream (`stdout` for primary output, `stderr` for progress) is not a TTY or when `NO_COLOR` is set.
    - **Zero side effects on read-only verbs:** `--help`, `version`, `docs`, `__schema`, `status`, `doctor`, and `explain`/`plan` must never create config files, caches, or dot-folders.
 
 ### Layer B: Minimal Briefing & Skills (when packaged)
@@ -38,6 +38,39 @@ When shipping a CLI inside a **YOLO pack**, **Claude plugin**, or repo `AGENTS.m
 - **Keep always-loaded briefings tiny (1–3 lines):** State *what the tool is for*, *when to reach for it*, and the entry command (`<tool> --help` or `<tool> docs --output json`).
 - **Never copy flags or subcommand lists into briefings:** They bloat context on every turn and rot as soon as the binary changes. Let the binary own the live reference.
 - **Put multi-step workflows in on-demand skills:** Only load workflow recipes (e.g., release flow, incident triage) when the task matches — not on every session.
+
+## Long-Running, Parallel & Debuggable Commands
+
+These are strong craft guidelines — not rigid visual mandates. The goal is making slow or concurrent commands effortless for a human to watch and easy for both humans and agents to debug:
+
+- **Show signs of life:** Display what is running, progress counts, and elapsed time on `stderr` so nobody wonders whether a command hung.
+- **Run independent work in parallel without log walls:** Avoid dumping raw interleaved output from concurrent tasks onto the terminal.
+- **Make failures and performance debuggable:** Record and surface elapsed/step timing, persist full output to a log file and print its path on failure, offer `--verbose` (or debug logging) when deeper detail is needed, and expose structured results on request (`--json`).
+- **Use color as signal, not decoration:** Color helps humans scan status on a TTY, but never require it — drop color and cursor redraws cleanly when `stderr` is not a TTY, when `NO_COLOR` is set, or in `--json` mode.
+
+### Worked Example: Stacked Live-Tail Progress (`uv` / `yolo-jail` style)
+
+On a TTY, one high-signal pattern for parallel work is a **stacked live-tail** on `stderr`: each active lane shows a 1-line status header (glyph/spinner, lane name, count, elapsed duration) with 2–3 dimmed, indented rolling tail lines underneath:
+
+```text
+✓ postgres ready (1.4s)
+⠋ building worker (3/5, 12.8s)
+    compiling pkg/queue...
+    linking cmd/worker...
+⠋ running e2e/auth (2/4, 8.2s)
+    POST /v1/login -> 200 (42ms)
+    verifying refresh token rotation...
+```
+
+When each lane finishes, collapse it into a single summary line (with the log path on failure) followed by a concise final summary:
+
+```text
+✓ postgres ready (1.4s)
+✓ worker built (14.1s)
+✗ e2e/auth failed (1/4 failed, 11.3s) — full log: .logs/e2e-auth.log
+```
+
+Off-TTY or under `NO_COLOR`, emit clean line-oriented status lines (start/finish/summary, no ANSI cursor control) so CI logs and coding agents get readable, grep-friendly output without polluting `stdout` or `--json`.
 
 ## Structured Refusals & Handoff (for tools with boundaries)
 
