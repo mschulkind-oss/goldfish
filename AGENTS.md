@@ -12,7 +12,7 @@ Repo-specific architecture, commands, and constraints.
 - **`pkg/decision/`** — Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper.
 - **`pkg/clitest/`** — Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`).
 - **`skills/goldfish/SKILL.md`** — Agent authoring skill covering bare-`PATH` self-teaching, composability, minimal briefings/skills, structured refusals, and `goldfish` gates.
-- **`pack.toml`** + **`programs/goldfish/run`** + **`briefing/goldfish.md`** — YOLO pack delivering the skill, minimal briefing, and self-building `goldfish` binary on `PATH`.
+- **`pack.toml`** + **`briefing/goldfish.md`** — YOLO pack delivering the skill, minimal briefing, and `goldfish` binary on `PATH`.
 - **`llms.txt`** — Compact agent-facing entry point at repo root.
 - **`roadmap.md`** — Priority order and settled architecture rulings (`OQ-1`–`OQ-3`).
 

@@ -36,7 +36,7 @@ just install
 
 ### As a YOLO pack or Claude plugin
 
-Add this repository as a YOLO pack (ships the `goldfish` skill, a 2-line briefing, and the self-building `goldfish` binary on `PATH`), load it as a Claude plugin via `.claude-plugin/plugin.json`, or point any agent at [`llms.txt`](llms.txt).
+Add this repository as a YOLO pack (ships the `goldfish` skill, a 2-line briefing, and the `goldfish` binary on `PATH`), load it as a Claude plugin via `.claude-plugin/plugin.json`, or point any agent at [`llms.txt`](llms.txt).
 
 ## Quick Check
 
@@ -55,7 +55,7 @@ goldfish check ./mycli --level 3 --probes goldfish.json
 | [`llms.txt`](llms.txt) | Compact agent-facing summary and quick start. |
 | [`SPEC.md`](SPEC.md) | Normative specification (L1–L3 conformance levels). |
 | [`skills/goldfish/SKILL.md`](skills/goldfish/SKILL.md) | Agent authoring skill for building and retrofitting Goldfish CLIs. |
-| [`pack.toml`](pack.toml) | YOLO pack manifest (skill, minimal briefing, and self-building `goldfish` launcher). |
+| [`pack.toml`](pack.toml) | YOLO pack manifest (skill, minimal briefing, and `goldfish` binary build recipe). |
 | [`cmd/goldfish/`](cmd/goldfish/) | **`goldfish`** — zero-dependency Go black-box conformance runner (L1–L3) that dogfoods the spec itself. |
 | [`pkg/decision/`](pkg/decision/) | Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper. |
 | [`pkg/clitest/`](pkg/clitest/) | Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`). |
