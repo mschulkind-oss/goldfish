@@ -98,9 +98,11 @@ Never rely on prose reviews to keep CLI ergonomics from rotting. Gate every chan
 1. **Black-box conformance probe:**
    ```bash
    goldfish check ./mycli --level 1
-   goldfish check ./mycli --level 3 --probes goldfish.json
+   goldfish check ./bin/toolA ./bin/toolB --level 2 --output json
+   goldfish check --level 1 -- python3 scripts/mytool.py
+   goldfish check ./mycli --level 3 --probes goldfish.json --good-citizen
    ```
-   Run `goldfish init` to scaffold a starter `goldfish.json`.
+   Single-verb scripts target Level 1 (multi-command CLIs target Level 2 via `__schema` or `docs --output json`; single-verb scripts may also opt into Level 2 via `--schema`). Run `goldfish init` to scaffold a starter `goldfish.json`.
 2. **In-test Go assertions (`github.com/mschulkind-oss/goldfish/pkg/clitest`):**
    - `clitest.AssertZeroSideEffects(t, bin, "--help")` — fails if any file is written in empty `HOME`/`XDG_*`/`cwd`.
    - `clitest.AssertNoANSI(t, stdout)` — fails on stray color escapes.

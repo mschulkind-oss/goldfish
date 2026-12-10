@@ -66,3 +66,80 @@ func TestInvalidTimeoutRejected(t *testing.T) {
 		t.Errorf("expected invalid --timeout error, got %q", errBuf.String())
 	}
 }
+
+func TestCheckMultiBinaryAndDirAndDashDash(t *testing.T) {
+	dir := t.TempDir()
+	scriptBody := "#!/bin/sh\n" +
+		"if [ \"$1\" = \"--help\" ]; then\n" +
+		"  printf 'Usage: tool <cmd>\\n\\nExamples:\\n  tool status\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"exit 2\n"
+	binA := filepath.Join(dir, "tool-a")
+	binB := filepath.Join(dir, "tool-b")
+	if err := os.WriteFile(binA, []byte(scriptBody), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(binB, []byte(scriptBody), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	// Single binary JSON includes schema_version and goldfish_version.
+	var out, errBuf bytes.Buffer
+	if code := run([]string{"check", binA, "--level", "1", "--output", "json"}, &out, &errBuf); code != 0 {
+		t.Fatalf("single check exited %d: %s", code, errBuf.String())
+	}
+	var single check.Report
+	if err := json.Unmarshal(out.Bytes(), &single); err != nil {
+		t.Fatalf("unmarshal single Report: %v\n%s", err, out.String())
+	}
+	if single.SchemaVersion != 1 || single.GoldfishVersion != version {
+		t.Errorf("expected schema_version=1 goldfish_version=%q, got %+v", version, single)
+	}
+
+	// Multi-binary positional args emit BatchReport.
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"check", binA, binB, "--level", "1", "--output", "json"}, &out, &errBuf); code != 0 {
+		t.Fatalf("multi check exited %d: %s", code, errBuf.String())
+	}
+	var batch check.BatchReport
+	if err := json.Unmarshal(out.Bytes(), &batch); err != nil {
+		t.Fatalf("unmarshal BatchReport: %v\n%s", err, out.String())
+	}
+	if !batch.OK || batch.TotalBinaries != 2 || batch.PassedBinaries != 2 || batch.SchemaVersion != 1 || batch.GoldfishVersion != version {
+		t.Errorf("unexpected BatchReport: %+v", batch)
+	}
+
+	// --dir mode scans executables in dir.
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"check", "--dir", dir, "--level", "1", "--output", "json"}, &out, &errBuf); code != 0 {
+		t.Fatalf("--dir check exited %d: %s", code, errBuf.String())
+	}
+	var dirBatch check.BatchReport
+	if err := json.Unmarshal(out.Bytes(), &dirBatch); err != nil {
+		t.Fatalf("unmarshal --dir BatchReport: %v\n%s", err, out.String())
+	}
+	if !dirBatch.OK || dirBatch.TotalBinaries != 2 {
+		t.Errorf("unexpected --dir BatchReport: %+v", dirBatch)
+	}
+
+	// Interpreted CLI via `-- sh <script>`.
+	interpScript := filepath.Join(t.TempDir(), "script.sh")
+	if err := os.WriteFile(interpScript, []byte(scriptBody), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"check", "--level", "1", "--output", "json", "--", "sh", interpScript}, &out, &errBuf); code != 0 {
+		t.Fatalf("-- sh check exited %d: %s\n%s", code, errBuf.String(), out.String())
+	}
+	var interpRep check.Report
+	if err := json.Unmarshal(out.Bytes(), &interpRep); err != nil {
+		t.Fatalf("unmarshal interpreted Report: %v", err)
+	}
+	if !interpRep.OK {
+		t.Errorf("expected interpreted CLI to pass L1, got %+v", interpRep)
+	}
+}

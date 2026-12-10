@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -73,5 +74,202 @@ func TestDetectsBrokenL1CLI(t *testing.T) {
 		if !failed[want] {
 			t.Errorf("expected %s to fail, failed set = %v", want, failed)
 		}
+	}
+}
+
+func TestRelativePathBinaryResolvesInIsolatedCwd(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "sub")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	script := filepath.Join(sub, "relcli")
+	content := "#!/bin/sh\n" +
+		"if [ \"$1\" = \"--help\" ]; then\n" +
+		"  printf 'Usage: relcli <cmd>\\n\\nExamples:\\n  relcli status\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"exit 2\n"
+	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	orig, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(orig) }()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, rel := range []string{"sub/relcli", "./sub/relcli"} {
+		rep := Run(context.Background(), Options{Binary: rel, Level: 1})
+		if !rep.OK {
+			t.Fatalf("expected relative path %q to pass L1, got findings: %+v", rel, rep.Findings)
+		}
+	}
+}
+
+func TestInterpretedCLIViaPrefixArgsAndSchemaFlag(t *testing.T) {
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "scripts")
+	if err := os.MkdirAll(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// Intentionally 0644 (not +x) — invoked via `sh scripts/mytool.sh`
+	script := filepath.Join(sub, "mytool.sh")
+	content := "case \"$1\" in\n" +
+		"  --help)\n" +
+		"    printf 'Usage: mytool.sh [flags]\\n\\nExamples:\\n  mytool.sh --check\\n'\n" +
+		"    exit 0\n" +
+		"    ;;\n" +
+		"  --schema)\n" +
+		"    printf '{\"name\":\"mytool\",\"version\":\"1.0.0\"}\\n'\n" +
+		"    exit 0\n" +
+		"    ;;\n" +
+		"  *)\n" +
+		"    exit 2\n" +
+		"    ;;\n" +
+		"esac\n"
+	if err := os.WriteFile(script, []byte(content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	orig, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chdir(orig) }()
+	if err := os.Chdir(dir); err != nil {
+		t.Fatal(err)
+	}
+
+	rep := Run(context.Background(), Options{
+		Binary: "sh",
+		Args:   []string{"scripts/mytool.sh"},
+		Level:  2,
+	})
+	if !rep.OK {
+		t.Fatalf("expected interpreted CLI to pass L2 via --schema fallback, got findings: %+v", rep.Findings)
+	}
+	if rep.Binary != "sh scripts/mytool.sh" {
+		t.Errorf("expected display binary 'sh scripts/mytool.sh', got %q", rep.Binary)
+	}
+}
+
+func TestL1HelpPreviewAndL2SurfacesAllDiscoveryAttempts(t *testing.T) {
+	script := filepath.Join(t.TempDir(), "tersecli")
+	content := "#!/bin/sh\n" +
+		"if [ \"$1\" = \"--help\" ]; then\n" +
+		"  printf 'tersecli does cool stuff\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"echo 'unknown flag' >&2\n" +
+		"exit 2\n"
+	if err := os.WriteFile(script, []byte(content), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	rep := Run(context.Background(), Options{Binary: script, Level: 2})
+	if rep.OK {
+		t.Fatalf("expected tersecli to fail L1+L2")
+	}
+
+	byID := map[string]Finding{}
+	for _, f := range rep.Findings {
+		byID[f.ID] = f
+	}
+	usageF := byID["l1-help-usage"]
+	if usageF.OK {
+		t.Fatalf("expected l1-help-usage to fail")
+	}
+	if !strings.Contains(usageF.Detail, `first_line="tersecli does cool stuff"`) {
+		t.Errorf("expected first_line preview in l1-help-usage detail, got %q", usageF.Detail)
+	}
+	if !strings.Contains(usageF.Detail, `case-insensitive "usage"`) {
+		t.Errorf("expected pattern note in l1-help-usage detail, got %q", usageF.Detail)
+	}
+
+	discF := byID["l2-discovery-json"]
+	if discF.OK {
+		t.Fatalf("expected l2-discovery-json to fail")
+	}
+	for _, want := range []string{"[__schema]", "[docs --output json]", "[docs --json]", "[--schema]"} {
+		if !strings.Contains(discF.Detail, want) {
+			t.Errorf("expected %s in l2-discovery-json detail, got %q", want, discF.Detail)
+		}
+	}
+}
+
+func TestGoodCitizenAdvisoryProbes(t *testing.T) {
+	// 1. Well-behaved CLI: handles read-only HOME/XDG_CACHE_HOME, has doctor --json, exits cleanly on SIGTERM.
+	good := filepath.Join(t.TempDir(), "goodcli")
+	goodContent := "#!/bin/sh\n" +
+		"case \"$1\" in\n" +
+		"  --help)\n" +
+		"    printf 'Usage: goodcli <cmd>\\n\\nExamples:\\n  goodcli doctor --json\\n'\n" +
+		"    exit 0\n" +
+		"    ;;\n" +
+		"  doctor)\n" +
+		"    printf '{\"ok\":true,\"capabilities\":{\"required\":[],\"optional\":[\"ionice\"]}}\\n'\n" +
+		"    exit 0\n" +
+		"    ;;\n" +
+		"  serve)\n" +
+		"    trap 'exit 0' TERM\n" +
+		"    sleep 30 &\n" +
+		"    child=$!\n" +
+		"    trap 'kill $child 2>/dev/null; wait $child 2>/dev/null; exit 0' TERM\n" +
+		"    wait $child\n" +
+		"    ;;\n" +
+		"  *)\n" +
+		"    exit 2\n" +
+		"    ;;\n" +
+		"esac\n"
+	if err := os.WriteFile(good, []byte(goodContent), 0o755); err != nil {
+		t.Fatal(err)
+	}
+
+	rep := Run(context.Background(), Options{
+		Binary:      good,
+		Level:       1,
+		GoodCitizen: true,
+		Probes: &ProbeConfig{
+			ShutdownProbe: &ShutdownCase{
+				Args:    []string{"serve"},
+				WaitMS:  150,
+				GraceMS: 2000,
+			},
+		},
+	})
+	if !rep.OK {
+		t.Fatalf("expected goodcli to pass L1, findings: %+v", rep.Findings)
+	}
+	if rep.AdvisoryPassed != 3 || rep.AdvisoryWarned != 0 {
+		t.Fatalf("expected 3 advisory passed and 0 warned, got passed=%d warned=%d findings=%+v",
+			rep.AdvisoryPassed, rep.AdvisoryWarned, rep.Findings)
+	}
+
+	// 2. CLI that passes L1 but lacks doctor --json (advisory warns without failing rep.OK).
+	noDoc := filepath.Join(t.TempDir(), "nodoccli")
+	noDocContent := "#!/bin/sh\n" +
+		"if [ \"$1\" = \"--help\" ]; then\n" +
+		"  printf 'Usage: nodoccli <cmd>\\n\\nExamples:\\n  nodoccli run\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"exit 2\n"
+	if err := os.WriteFile(noDoc, []byte(noDocContent), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rep2 := Run(context.Background(), Options{
+		Binary:      noDoc,
+		Level:       1,
+		GoodCitizen: true,
+	})
+	if !rep2.OK {
+		t.Fatalf("advisory warnings must not fail rep.OK; got failed=%d findings=%+v", rep2.Failed, rep2.Findings)
+	}
+	if rep2.AdvisoryWarned != 1 {
+		t.Fatalf("expected 1 advisory warning (gc-doctor-json), got %d findings=%+v", rep2.AdvisoryWarned, rep2.Findings)
 	}
 }
