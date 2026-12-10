@@ -19,6 +19,7 @@ It deliberately **composes** with existing standards rather than duplicating the
 - **Command/parameter schema:** Adopt [CLI Schema v1](https://cli-schema.github.io/cli-schema/spec/v1/) (`<tool> __schema` and/or `<binary>.cli-schema.json` sidecar).
 - **Streaming long-running events:** Defer to [Machine Mode (`AOI-CLI`)](https://www.machinemode.io/spec) when unbounded JSONL event streams are required.
 - **Failure prose & next-step UX:** Harmonize with the [Happy Path Principle](https://github.com/mschulkind-oss/yolo-jail/blob/main/docs/reference/happy-path-principle.md).
+- **Batch & unattended utilities (optional companion):** See [`GOOD-CITIZEN.md`](GOOD-CITIZEN.md) for non-normative, directional recommendations on storage tiering, shared secret-free caches, bounded disk growth, split host-fetch/jail-work flows, permission transparency, and OS-native resource hooks.
 
 ---
 

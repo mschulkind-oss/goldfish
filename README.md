@@ -54,6 +54,7 @@ goldfish check ./mycli --level 3 --probes goldfish.json
 |---|---|
 | [`llms.txt`](llms.txt) | Compact agent-facing summary and quick start. |
 | [`SPEC.md`](SPEC.md) | Normative specification (L1–L3 conformance levels). |
+| [`GOOD-CITIZEN.md`](GOOD-CITIZEN.md) | Opt-in, directional good-neighbor recommendations for batch, background, and unattended CLIs. |
 | [`skills/goldfish/SKILL.md`](skills/goldfish/SKILL.md) | Agent authoring skill for building and retrofitting Goldfish CLIs. |
 | [`pack.toml`](pack.toml) | YOLO pack manifest (skill, minimal briefing, and `goldfish` binary build recipe). |
 | [`cmd/goldfish/`](cmd/goldfish/) | **`goldfish`** — zero-dependency Go black-box conformance runner (L1–L3) that dogfoods the spec itself. |
@@ -70,3 +71,14 @@ goldfish check ./mycli --level 3 --probes goldfish.json
 just done
 go run ./cmd/goldfish check yolo --level 1
 ```
+
+## Public Open-Source Tools
+
+These public open-source tools influenced Goldfish's ideas and work well with it. Goldfish itself is standalone — you don't need to use any of them to adopt the standard or borrow the patterns that fit your tool:
+
+- [`yolo-jail`](https://github.com/mschulkind-oss/yolo-jail) — Declarative per-workspace coding agent environments, pack system, credential brokers, and confinement (containers, Seatbelt, host).
+- [`tillr`](https://github.com/mschulkind-oss/tillr) — Autonomous agentic software development pipeline (queue, drain loop, fast/heavy gate, squash lander, Observatory UI, and watch rules).
+- [`flapboard`](https://github.com/mschulkind-oss/flapboard) — Local-first cross-agent ticketing, branching discussions, and feedback hub.
+- [`vantage`](https://github.com/mschulkind-oss/vantage) — Local Markdown viewer with live reload, Git awareness, document review, planning board, and `vantage-check` CLI.
+- [`tokenbadger`](https://github.com/mschulkind-oss/tokenbadger) — Local-first LLM usage ledger, spend/quota tracking, performance analytics, and live agent activity monitor.
+- [`waykeeper`](https://github.com/mschulkind-oss/waykeeper) — Declarative session manager for Sway/Wayland.

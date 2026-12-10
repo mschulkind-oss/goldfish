@@ -72,6 +72,14 @@ When each lane finishes, collapse it into a single summary line (with the log pa
 
 Off-TTY or under `NO_COLOR`, emit clean line-oriented status lines (start/finish/summary, no ANSI cursor control) so CI logs and coding agents get readable, grep-friendly output without polluting `stdout` or `--json`.
 
+## Batch, Background & Unattended Utilities (`GOOD-CITIZEN.md`)
+
+For tools meant to run unattended, saturate CPU/I/O, or manage caches in shared hosts and jails, see [`GOOD-CITIZEN.md`](../../GOOD-CITIZEN.md) for opt-in, directional good-neighbor recommendations (not rigid `MUST`s — multiple implementations fit):
+- **Storage tiering & shared secret-free caches:** separate ephemeral scratch (`TMPDIR`), rebuildable caches (`XDG_CACHE_HOME`), and small durable state; keep caches secret-free and resilient to read-only/shared mounts so isolated jails can deduplicate space safely.
+- **Bounded disk growth:** enforce default size/age/keep-N caps automatically (plus SQLite WAL checkpointing) so unattended tools never require babysitting.
+- **Split fetch from work:** let credentialed fetches run on the host into a shared path/cache while jailed runs operate offline (`--offline` / `--from-path`) without host secrets.
+- **Permission transparency & OS-native resource hooks:** distinguish required vs. optional capabilities (degrading quietly on `EPERM`/`EROFS`), default `--jobs` from cgroup v2 quotas rather than host `nproc`, reap child process groups on `SIGTERM`, avoid idle writes/polling/hot-loops, and checkpoint long batch jobs (`--resume`).
+
 ## Structured Refusals & Handoff (for tools with boundaries)
 
 When a command is blocked by policy, a precondition, a downstream hook, or a state hold:
