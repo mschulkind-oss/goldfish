@@ -8,15 +8,18 @@
 
 ---
 
-## 1. Storage Tiering & Secret-Free Shared Caches
+## 1. Storage Tiering, Canonical Data & Secret-Free Shared Caches
 
-In modern shared hosts and isolated jails, mixing small durable state, huge rebuildable caches, and throwaway scratch in one directory causes two recurring failures: copy-on-write filesystem lock storms and tens or hundreds of gigabytes of duplicated caches across jails.
+In modern shared hosts and isolated jails, mixing irreplaceable user data, config, high-churn indexes, huge rebuildable caches, and throwaway scratch in one directory causes three recurring failures: users don't know what needs backing up, copy-on-write filesystems hit metadata lock storms, and isolated jails duplicate tens or hundreds of gigabytes of caches.
 
 **Directional recommendations:**
-- **Separate three tiers of storage** with convention-over-configuration defaults and explicit env/flag overrides:
-  1. **Ephemeral scratch** (`$TMPDIR` / `/tmp`): throwaway build dirs, test tempdirs, Unix sockets, lockfiles. Safe to wipe on restart.
-  2. **Rebuildable caches** (`$XDG_CACHE_HOME` or tool-specific cache env vars like `GOCACHE`, `UV_CACHE_DIR`): downloaded packages, compiled artifacts, models, snapshots.
-  3. **Small durable state** (`$XDG_STATE_HOME` / repo store): transactional databases, config, user-authored state.
+- **Separate storage by durability and role** with convention-over-configuration XDG defaults and explicit env/flag overrides (`--data-dir`, `--config`, `--db-path`, `--cache-dir`):
+  1. **Canonical / irreplaceable user data** (`$XDG_DATA_HOME`, e.g. `~/.local/share/<tool>`, or an explicit repo store): important records the user would want backed up or synced (ticket stores, ledgers, user-authored state).
+  2. **Configuration** (`$XDG_CONFIG_HOME`, e.g. `~/.config/<tool>`): user preferences, policy, and settings.
+  3. **Runtime state & rebuildable indexes** (`$XDG_STATE_HOME`, e.g. `~/.local/state/<tool>`): derived SQLite/FTS indexes, WALs, cursors, and logs that can sit on fast local disk and be rebuilt or rotated without losing canonical data.
+  4. **Rebuildable caches** (`$XDG_CACHE_HOME` or tool-specific cache env vars like `GOCACHE`, `UV_CACHE_DIR`): downloaded packages, compiled artifacts, models, snapshots.
+  5. **Ephemeral scratch** (`$TMPDIR` / `/tmp`): throwaway build dirs, test tempdirs, Unix sockets, lockfiles. Safe to wipe on restart.
+- **Make implicit storage choices visible:** Whenever a tool initializes, installs, or creates directories implicitly on first run, print a concise summary (and expose a read-only `info` / `paths --json` view) showing which paths hold canonical data (worth backing up), config, rebuildable state/caches, and scratch. Operators and agents shouldn't have to hunt through dot-folders to know what was created or where important data lives.
 - **Keep caches secret-free and separate from config/credential roots:** Never store tokens, keys, or auth state inside a cache directory (or caches inside a credential root). That lets operators safely bind-mount one shared host cache across multiple isolated jails to deduplicate disk space without leaking credentials.
 - **Handle shared or read-only caches gracefully:** Expect a shared cache mount to be read-only (`EROFS`) or written concurrently by another jail. Prefer content-addressed/atomic-rename writes, and fall back to a writable local scratch dir when a mounted cache is read-only.
 - **Graceful spillover for tmpfs:** If a batch tool uses `/tmp` (often RAM-backed tmpfs), consider spilling large scratch over to a local disk tier (`<TOOL>_SCRATCH_DIR`) when tmpfs headroom is low.
