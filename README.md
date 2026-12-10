@@ -59,9 +59,11 @@ goldfish check ./mycli --level 3 --probes goldfish.json
 | [`pack.toml`](pack.toml) | YOLO pack manifest (skill, minimal briefing, and `goldfish` binary build recipe). |
 | [`cmd/goldfish/`](cmd/goldfish/) | **`goldfish`** — zero-dependency Go black-box conformance runner (L1–L3) that dogfoods the spec itself. |
 | [`pkg/decision/`](pkg/decision/) | Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper. |
+| [`pkg/schema/`](pkg/schema/) | Zero-dependency Go CLI Schema v1 (`__schema`) builder and validator for stdlib Go CLIs. |
 | [`pkg/clitest/`](pkg/clitest/) | Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`). |
 | [`schemas/decision-envelope.schema.json`](schemas/decision-envelope.schema.json) | JSON Schema (draft-07) for structured preflight and refusal envelopes. |
-| [`examples/`](examples/) | Worked Decision Envelope JSON fixtures verified by [`scripts/validate_examples.py`](scripts/validate_examples.py). |
+| [`schemas/cli-schema-v1.schema.json`](schemas/cli-schema-v1.schema.json) | JSON Schema (draft-07) for L2 `__schema` discovery (`CLI Schema v1`). |
+| [`examples/`](examples/) | Worked Decision Envelope and CLI Schema v1 JSON fixtures verified by [`scripts/validate_examples.py`](scripts/validate_examples.py). |
 | [`roadmap.md`](roadmap.md) | Current status, settled architecture rulings, and next milestones. |
 | [`docs/research/agent-cli-landscape.md`](docs/research/agent-cli-landscape.md) | 2026 prior-art survey (`CLI Schema v1`, `CLI Agent Spec`, `Machine Mode`, `aclig.dev`) and empirical failure studies. |
 

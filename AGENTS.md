@@ -6,10 +6,12 @@ Repo-specific architecture, commands, and constraints.
 
 - **`SPEC.md`** — Normative Four-Pillar specification (L1–L3 conformance levels).
 - **`schemas/decision-envelope.schema.json`** — JSON Schema (draft-07) for the operational Decision Envelope.
-- **`examples/`** — Worked Decision Envelope fixtures validated by `scripts/validate_examples.py`.
+- **`schemas/cli-schema-v1.schema.json`** — JSON Schema (draft-07) for L2 `__schema` discovery (`CLI Schema v1`).
+- **`examples/`** — Worked Decision Envelope and CLI Schema v1 fixtures validated by `scripts/validate_examples.py`.
 - **`cmd/goldfish/`** — Zero-dependency Go black-box conformance runner (`goldfish`) that dogfoods `SPEC.md` itself.
 - **`internal/check/`** — Black-box probe engine for L1–L3 checks.
 - **`pkg/decision/`** — Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper.
+- **`pkg/schema/`** — Zero-dependency Go CLI Schema v1 (`__schema`) builder and validator for stdlib Go CLIs.
 - **`pkg/clitest/`** — Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`).
 - **`skills/goldfish/SKILL.md`** — Agent authoring skill covering bare-`PATH` self-teaching, composability, minimal briefings/skills, structured refusals, and `goldfish` gates.
 - **`pack.toml`** + **`briefing/goldfish.md`** — YOLO pack delivering the skill, minimal briefing, and `goldfish` binary on `PATH`.

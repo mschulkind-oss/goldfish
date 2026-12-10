@@ -18,6 +18,9 @@ func TestRepoExamplesValidate(t *testing.T) {
 		t.Fatalf("expected at least 4 example files, got %d", len(matches))
 	}
 	for _, path := range matches {
+		if filepath.Base(path) == "cli-schema-v1.json" {
+			continue
+		}
 		t.Run(filepath.Base(path), func(t *testing.T) {
 			raw, err := os.ReadFile(path)
 			if err != nil {

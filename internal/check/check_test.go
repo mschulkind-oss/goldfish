@@ -273,3 +273,119 @@ func TestGoodCitizenAdvisoryProbes(t *testing.T) {
 		t.Fatalf("expected 1 advisory warning (gc-doctor-json), got %d findings=%+v", rep2.AdvisoryWarned, rep2.Findings)
 	}
 }
+
+func findFinding(t *testing.T, rep Report, id string) Finding {
+	t.Helper()
+	for _, f := range rep.Findings {
+		if f.ID == id {
+			return f
+		}
+	}
+	t.Fatalf("finding %q not found in %+v", id, rep.Findings)
+	return Finding{}
+}
+
+func TestRound1SurveyCheckFixes(t *testing.T) {
+	t.Run("timeout formatted explicitly in gc-doctor-json", func(t *testing.T) {
+		bin := filepath.Join(t.TempDir(), "slowdoc")
+		script := "#!/bin/sh\n" +
+			"case \"$1\" in\n" +
+			"  --help) printf 'Usage: slowdoc\\nExamples:\\n  slowdoc run\\n'; exit 0 ;;\n" +
+			"  doctor) sleep 2; exit 0 ;;\n" +
+			"  *) exit 2 ;;\n" +
+			"esac\n"
+		if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rep := Run(context.Background(), Options{
+			Binary:      bin,
+			Level:       1,
+			GoodCitizen: true,
+			Timeout:     100 * 1e6, // 100ms
+		})
+		f := findFinding(t, rep, "gc-doctor-json")
+		if f.OK {
+			t.Fatalf("expected gc-doctor-json to warn on timeout")
+		}
+		if !strings.Contains(f.Detail, "timed out after") {
+			t.Errorf("expected 'timed out after' in detail, got %q", f.Detail)
+		}
+	})
+
+	t.Run("non-zero valid JSON accepted in gc-doctor-json", func(t *testing.T) {
+		bin := filepath.Join(t.TempDir(), "unhealthydoc")
+		script := "#!/bin/sh\n" +
+			"case \"$1\" in\n" +
+			"  --help) printf 'Usage: unhealthydoc\\nExamples:\\n  unhealthydoc doctor --json\\n'; exit 0 ;;\n" +
+			"  doctor) printf '{\"ok\":false,\"reason\":\"hub unreachable\"}\\n'; exit 1 ;;\n" +
+			"  *) exit 2 ;;\n" +
+			"esac\n"
+		if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rep := Run(context.Background(), Options{
+			Binary:      bin,
+			Level:       1,
+			GoodCitizen: true,
+		})
+		f := findFinding(t, rep, "gc-doctor-json")
+		if !f.OK {
+			t.Fatalf("expected non-zero valid JSON to pass gc-doctor-json, got %+v", f)
+		}
+		if !strings.Contains(f.Detail, "exit=1, unhealthy in isolated HOME") {
+			t.Errorf("expected unhealthy exit note in detail, got %q", f.Detail)
+		}
+	})
+
+	t.Run("baseline failing --help skips 0555 blame and surfaces stderr", func(t *testing.T) {
+		bin := filepath.Join(t.TempDir(), "stderrhelp")
+		script := "#!/bin/sh\n" +
+			"if [ \"$1\" = \"--help\" ]; then\n" +
+			"  printf 'usage: stderrhelp <cmd>\\n' >&2\n" +
+			"  exit 1\n" +
+			"fi\n" +
+			"exit 2\n"
+		if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rep := Run(context.Background(), Options{
+			Binary:      bin,
+			Level:       1,
+			GoodCitizen: true,
+		})
+		usageF := findFinding(t, rep, "l1-help-usage")
+		if usageF.OK {
+			t.Fatalf("expected l1-help-usage to fail")
+		}
+		if !strings.Contains(usageF.Detail, "stderr_bytes=") || !strings.Contains(usageF.Detail, "written to stderr instead of stdout") {
+			t.Errorf("expected stderr diagnostics in l1-help-usage, got %q", usageF.Detail)
+		}
+
+		roF := findFinding(t, rep, "gc-readonly-cache-home")
+		if roF.OK {
+			t.Fatalf("expected gc-readonly-cache-home not to pass when baseline --help failed")
+		}
+		if !strings.Contains(roF.Detail, "skipped: baseline --help already exited 1") {
+			t.Errorf("expected baseline-skip detail, got %q", roF.Detail)
+		}
+	})
+
+	t.Run("launcher wrapper writing home/.local gets wrapper fix hint", func(t *testing.T) {
+		bin := filepath.Join(t.TempDir(), "launchwrap")
+		script := "#!/bin/sh\n" +
+			"mkdir -p \"$HOME/.local/bin\"\n" +
+			"printf 'Usage: launchwrap\\nExamples:\\n  launchwrap run\\n'\n" +
+			"exit 0\n"
+		if err := os.WriteFile(bin, []byte(script), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rep := Run(context.Background(), Options{Binary: bin, Level: 1})
+		f := findFinding(t, rep, "l1-help-no-side-effects")
+		if f.OK {
+			t.Fatalf("expected l1-help-no-side-effects to fail")
+		}
+		if !strings.Contains(f.Fix, "launcher wrapper writing into $HOME/.local") {
+			t.Errorf("expected launcher wrapper hint in Fix, got %q", f.Fix)
+		}
+	})
+}

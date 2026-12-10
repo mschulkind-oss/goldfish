@@ -15,6 +15,7 @@ import (
 
 	"github.com/mschulkind-oss/goldfish/internal/check"
 	"github.com/mschulkind-oss/goldfish/pkg/decision"
+	"github.com/mschulkind-oss/goldfish/pkg/schema"
 )
 
 const version = "0.2.0-dev"
@@ -117,17 +118,27 @@ func printRootHelp(w io.Writer) {
 }
 
 func runSchema(stdout io.Writer) int {
-	doc := map[string]any{
-		"schemaVersion":        1,
-		"name":                 "goldfish",
-		"version":              version,
-		"description":          "Conformance runner for CLIs humans and agents can use cold",
-		"reservedMetaCommands": []string{"__schema"},
-		"commands":             commands,
+	cmds := make([]schema.Command, 0, len(commands))
+	for _, c := range commands {
+		cmds = append(cmds, schema.Command{
+			Name:    c.Name,
+			Group:   c.Group,
+			Short:   c.Short,
+			Usage:   c.Usage,
+			Example: c.Example,
+		})
 	}
-	enc := json.NewEncoder(stdout)
-	enc.SetIndent("", "  ")
-	_ = enc.Encode(doc)
+	doc := schema.Document{
+		SchemaVersion:        1,
+		Name:                 "goldfish",
+		Version:              version,
+		Description:          "Conformance runner for CLIs humans and agents can use cold",
+		ReservedMetaCommands: []string{"__schema"},
+		Commands:             cmds,
+	}
+	if err := doc.WriteJSON(stdout); err != nil {
+		return 1
+	}
 	return 0
 }
 

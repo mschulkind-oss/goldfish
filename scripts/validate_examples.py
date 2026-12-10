@@ -14,6 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = ROOT / "schemas" / "decision-envelope.schema.json"
+CLI_SCHEMA_PATH = ROOT / "schemas" / "cli-schema-v1.schema.json"
 EXAMPLES_DIR = ROOT / "examples"
 
 VALID_DECISIONS = {"allow", "ask", "deny", "blocked"}
@@ -137,9 +138,71 @@ def validate_envelope(data: object) -> list[str]:
     return errors
 
 
+def validate_cli_schema_v1(data: object) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["root must be a JSON object"]
+
+    allowed_top = {
+        "schemaVersion",
+        "name",
+        "version",
+        "description",
+        "reservedMetaCommands",
+        "commands",
+    }
+    required_top = {"schemaVersion", "name", "version", "commands"}
+    missing = required_top - set(data.keys())
+    if missing:
+        errors.append(f"missing required keys: {sorted(missing)}")
+    extra = set(data.keys()) - allowed_top
+    if extra:
+        errors.append(f"unexpected top-level keys: {sorted(extra)}")
+
+    if data.get("schemaVersion") != 1 or isinstance(data.get("schemaVersion"), bool):
+        errors.append("schemaVersion must be integer 1")
+    if not isinstance(data.get("name"), str) or not data["name"].strip():
+        errors.append("name must be a non-empty string")
+    if not isinstance(data.get("version"), str) or not data["version"].strip():
+        errors.append("version must be a non-empty string")
+    if "description" in data and not isinstance(data["description"], str):
+        errors.append("description must be a string")
+    if "reservedMetaCommands" in data:
+        rmc = data["reservedMetaCommands"]
+        if not isinstance(rmc, list) or not all(isinstance(x, str) and x.strip() for x in rmc):
+            errors.append("reservedMetaCommands must be a list of non-empty strings")
+
+    cmds = data.get("commands")
+    if not isinstance(cmds, list):
+        errors.append("commands must be a list")
+    else:
+        for i, cmd in enumerate(cmds):
+            if not isinstance(cmd, dict):
+                errors.append(f"commands[{i}] must be an object")
+                continue
+            if not isinstance(cmd.get("name"), str) or not cmd["name"].strip():
+                errors.append(f"commands[{i}].name must be a non-empty string")
+            if not isinstance(cmd.get("short"), str) or not cmd["short"].strip():
+                errors.append(f"commands[{i}].short must be a non-empty string")
+            if "flags" in cmd:
+                if not isinstance(cmd["flags"], list):
+                    errors.append(f"commands[{i}].flags must be a list")
+                else:
+                    for j, fl in enumerate(cmd["flags"]):
+                        if not isinstance(fl, dict):
+                            errors.append(f"commands[{i}].flags[{j}] must be an object")
+                            continue
+                        if not isinstance(fl.get("name"), str) or not fl["name"].strip():
+                            errors.append(f"commands[{i}].flags[{j}].name must be a non-empty string")
+                        if fl.get("type") not in {"string", "bool", "int", "duration", "stringSlice"}:
+                            errors.append(f"commands[{i}].flags[{j}].type invalid: {fl.get('type')!r}")
+    return errors
+
+
 def main() -> int:
-    # Ensure schema JSON itself parses cleanly.
+    # Ensure schema JSON files themselves parse cleanly.
     json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    json.loads(CLI_SCHEMA_PATH.read_text(encoding="utf-8"))
 
     example_files = sorted(EXAMPLES_DIR.glob("*.json"))
     if not example_files:
@@ -149,7 +212,10 @@ def main() -> int:
     failed = 0
     for path in example_files:
         data = json.loads(path.read_text(encoding="utf-8"))
-        errs = validate_envelope(data)
+        if path.name == "cli-schema-v1.json":
+            errs = validate_cli_schema_v1(data)
+        else:
+            errs = validate_envelope(data)
         if errs:
             failed += 1
             print(f"FAIL {path.relative_to(ROOT)}: {errs}", file=sys.stderr)
@@ -217,6 +283,24 @@ def main() -> int:
 
     for name, payload in negative_cases:
         errs = validate_envelope(payload)
+        if not errs:
+            failed += 1
+            print(f"FAIL negative test ({name}): expected error, got none", file=sys.stderr)
+        else:
+            print(f"PASS negative ({name}) -> {errs[0]}")
+
+    cli_negative_cases = [
+        (
+            "cli-schema-v1 wrong schemaVersion",
+            {"schemaVersion": 2, "name": "foo", "version": "0.1.0", "commands": []},
+        ),
+        (
+            "cli-schema-v1 missing name and version",
+            {"schemaVersion": 1, "commands": []},
+        ),
+    ]
+    for name, payload in cli_negative_cases:
+        errs = validate_cli_schema_v1(payload)
         if not errs:
             failed += 1
             print(f"FAIL negative test ({name}): expected error, got none", file=sys.stderr)

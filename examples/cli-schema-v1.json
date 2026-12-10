@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "name": "goldfish",
+  "version": "0.2.0-dev",
+  "description": "Conformance runner for CLIs humans and agents can use cold",
+  "reservedMetaCommands": ["__schema"],
+  "commands": [
+    {
+      "name": "check",
+      "group": "Verify a CLI",
+      "short": "Run black-box conformance checks against a binary (levels 1-3)",
+      "usage": "goldfish check <binary>... [--level 1|2|3] [--probes file.json] [--good-citizen] [--timeout 10s] [--output table|json]",
+      "example": "goldfish check yolo --level 1\n  goldfish check ./mytool --level 3 --probes goldfish.json --output json",
+      "flags": [
+        {
+          "name": "level",
+          "type": "int",
+          "default": "1",
+          "description": "Conformance level to check (1, 2, or 3)"
+        },
+        {
+          "name": "good-citizen",
+          "type": "bool",
+          "default": "false",
+          "description": "Run advisory Good Citizen probes"
+        },
+        {
+          "name": "output",
+          "type": "string",
+          "default": "table",
+          "description": "Output format: table or json"
+        }
+      ]
+    },
+    {
+      "name": "docs",
+      "group": "Learn more",
+      "short": "List every command grouped by task (--output json for agents)",
+      "usage": "goldfish docs [--output table|json]"
+    }
+  ]
+}
