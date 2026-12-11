@@ -20,6 +20,7 @@ It deliberately **composes** with existing standards rather than duplicating the
 - **Streaming long-running events:** Defer to [Machine Mode (`AOI-CLI`)](https://www.machinemode.io/spec) when unbounded JSONL event streams are required.
 - **Failure prose & next-step UX:** Harmonize with the [Happy Path Principle](https://github.com/mschulkind-oss/yolo-jail/blob/main/docs/reference/happy-path-principle.md).
 - **Batch & unattended utilities (optional companion):** See [`GOOD-CITIZEN.md`](GOOD-CITIZEN.md) for non-normative, directional recommendations on storage tiering, shared secret-free caches, bounded disk growth, split host-fetch/jail-work flows, permission transparency, and OS-native resource hooks.
+- **External inspiration:** See [`docs/reference/related-work.md`](docs/reference/related-work.md) for formal-methods, provenance, and CLI standards that inform Goldfish (AWS Cedar / Lean 4, CaMeL, `statemap`, and sibling CLI specs).
 
 ---
 
@@ -117,6 +118,7 @@ Keep diagnostic subjects distinct rather than overloading one command:
 | This directory / config | What resolved settings apply here, and where did they come from? | `info` / `config why` |
 | Upcoming action | Will this action succeed right now, or which boundary stops it? | `preflight` / `plan` / `explain` |
 | Held subject | Why is this item blocked, and who moves next? | `why` |
+| Effective policy | What rules apply to me, and why would an action be allowed, gated, or denied? | `policy rules` / `policy explain` |
 
 ### 4.2 The Universal Decision Envelope
 Both preflight verbs (`<tool> explain --json -- <cmd>`, `<tool> why --json <id>`) and runtime refusals in JSON mode **MUST** emit an object conforming to [`schemas/decision-envelope.schema.json`](schemas/decision-envelope.schema.json):
@@ -159,6 +161,21 @@ Both preflight verbs (`<tool> explain --json -- <cmd>`, `<tool> why --json <id>`
 - The JSON envelope's `decision` and `layer` fields are the **normative** machine contract so existing CLIs can adopt L3 without breaking legacy exit codes.
 - Exit code `0` **MUST** mean success (`allow`); any refusal or error **MUST** exit non-zero.
 - For **greenfield** CLIs without an existing exit-code convention, the recommended mapping is: `0` ok/allow, `2` usage/validation, `3` policy/auth denial, `4` precondition/hook/state hold, `5` retryable runtime fault, `10` human approval required (`ask`). *(Avoid overloading `64`, which is POSIX `sysexits.h` `EX_USAGE`, unless preserving compatibility with an existing broker.)*
+
+### 4.4 Policy Queryability & Introspection (Policy-Backed L3 CLIs)
+Tools that enforce authorization or lifecycle policy rules **SHOULD** let callers inspect effective rules and explain policy decisions without guessing or mutating state:
+
+- **`<tool> policy explain --action <act> [--resource <id>] [--json]`** (or `<tool> explain --json -- <cmd>`):
+  - Pure read-only preflight (`side_effects: "none"`).
+  - Emits a standard `DecisionEnvelope` (mapping `allow` → `"allow"`, `require_human` → `"ask"` with `actor: "human"`, `deny` → `"deny"`), with exact next commands/remedies in `agent_next` / `human_next`.
+  - Attaches structured rule attribution under `details.policy.matched_rules`: an array of `{id, effect?, origin, owner?, rationale?}` where `id` is the stable rule identifier and `origin` names the rule layer (`default`, `hub`, `project`, `policy-file`, `user-config`).
+- **`<tool> policy rules [--json]`:**
+  - Pure read-only verb (`side_effects: "none"`, zero files written).
+  - Lists effective rules visible or relevant to the **caller's principal**; **MUST** omit security-sensitive rules scoped strictly to other principals.
+  - JSON output: `{"principal": "...", "rules": [{"id": "...", "effect": "...", "origin": "...", "owner": "...", "rationale": "...", "scope": "..."}]}`.
+  - Human output: clean, scannable list/table with zero unrequested ANSI escapes when non-TTY or `NO_COLOR`.
+- **Structured refusal enrichment:** Runtime refusals at `layer: "policy"` **SHOULD** include `details.policy.matched_rules` (`id`, `origin`, `owner`, `rationale`) alongside `why` and `agent_next`/`human_next`, and surface the matched rule(s), origin, and rationale in human output as well.
+- **Conformance probing:** `policy explain --json ...` can be verified directly as an L3 `explain` probe in `goldfish.json` with `goldfish check <bin> --level 3 --probes goldfish.json`.
 
 ---
 

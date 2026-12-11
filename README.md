@@ -67,6 +67,7 @@ goldfish check ./mycli --level 3 --probes goldfish.json
 | [`schemas/data-provenance.schema.json`](schemas/data-provenance.schema.json) | JSON Schema (draft-07) for cross-boundary `provenance`, `trust`, and `sensitivity` hints. |
 | [`examples/`](examples/) | Worked Decision Envelope, CLI Schema v1, and Data Provenance JSON fixtures verified by [`scripts/validate_examples.py`](scripts/validate_examples.py). |
 | [`roadmap.md`](roadmap.md) | Current status, settled architecture rulings, and next milestones. |
+| [`docs/reference/related-work.md`](docs/reference/related-work.md) | External design inspiration (AWS Cedar / Lean 4, CaMeL, `statemap`, sibling CLI specs). |
 | [`docs/research/agent-cli-landscape.md`](docs/research/agent-cli-landscape.md) | 2026 prior-art survey (`CLI Schema v1`, `CLI Agent Spec`, `Machine Mode`, `aclig.dev`) and empirical failure studies. |
 
 ## Development

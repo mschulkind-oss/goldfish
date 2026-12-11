@@ -88,8 +88,9 @@ When a command is blocked by policy, a precondition, a downstream hook, or a sta
 - **Never suggest bypass flags** (`--force`, `--no-verify`) in refusal hints; prescribe the verifiable proof or fix command instead.
 - **Fence untrusted external output:** When relaying stderr from a git hook or subprocess, mark it explicitly as external/untrusted (`downstream.trusted = false`).
 - Check standing idempotently: if a grant or precondition is already `active`, do not ask for it again.
+- **Policy queryability (policy-backed CLIs):** Expose read-only `<tool> policy explain --action <act> [--resource <id>]` (returning a `DecisionEnvelope` with `details.policy.matched_rules`) and `<tool> policy rules` (effective rules scoped to the caller's principal, omitting rules about other principals).
 
-In Go, import `github.com/mschulkind-oss/goldfish/pkg/decision` (`DecisionEnvelope`, `Render`, `Validate`, `ActionResult`) without changing your CLI parser.
+In Go, import `github.com/mschulkind-oss/goldfish/pkg/decision` (`DecisionEnvelope`, `PolicyTrace`, `Render`, `Validate`, `ActionResult`) without changing your CLI parser.
 
 ## Data Provenance, Trust & Sensitivity Hints
 

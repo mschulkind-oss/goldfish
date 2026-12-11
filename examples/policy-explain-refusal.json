@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "decision": "ask",
+  "layer": "policy",
+  "why": "Matched hub rule 'forbid-unapproved-public-export' requires human approval before exporting internal tickets.",
+  "actor": "human",
+  "agent_next": [],
+  "human_next": [
+    "flapboard approve r-42"
+  ],
+  "standing": "missing",
+  "side_effects": "none",
+  "details": {
+    "action": "export_public",
+    "resource": "GOLDFISH-4",
+    "policy": {
+      "matched_rules": [
+        {
+          "id": "forbid-unapproved-public-export",
+          "effect": "require_human",
+          "origin": "hub",
+          "owner": "security-policy",
+          "rationale": "Internal tickets cannot cross into public sinks without explicit operator approval."
+        }
+      ]
+    }
+  }
+}

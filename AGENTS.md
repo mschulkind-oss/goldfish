@@ -11,7 +11,7 @@ Repo-specific architecture, commands, and constraints.
 - **`examples/`** — Worked Decision Envelope, CLI Schema v1, and Data Provenance fixtures validated by `scripts/validate_examples.py`.
 - **`cmd/goldfish/`** — Zero-dependency Go black-box conformance runner (`goldfish`) that dogfoods `SPEC.md` itself.
 - **`internal/check/`** — Black-box probe engine for L1–L3 checks.
-- **`pkg/decision/`** — Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper.
+- **`pkg/decision/`** — Zero-dependency Go Decision Envelope validator, renderer, `PolicyTrace` attribution, and `ActionResult` streaming-vs-JSON helper.
 - **`pkg/provenance/`** — Zero-dependency Go helper for `provenance`, `trust`, and `sensitivity` badges and validation.
 - **`pkg/schema/`** — Zero-dependency Go CLI Schema v1 (`__schema`) builder and validator for stdlib Go CLIs.
 - **`pkg/clitest/`** — Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`).
@@ -19,6 +19,7 @@ Repo-specific architecture, commands, and constraints.
 - **`pack.toml`** + **`briefing/goldfish.md`** — YOLO pack delivering the skill, minimal briefing, and `goldfish` binary on `PATH`.
 - **`llms.txt`** — Compact agent-facing entry point at repo root.
 - **`roadmap.md`** — Priority order and settled architecture rulings (`OQ-1`–`OQ-3`).
+- **`docs/reference/related-work.md`** — Pointers to external formal-methods, provenance, and CLI standards (Cedar/Lean 4, CaMeL, `statemap`, sibling specs).
 
 ## Commands
 
