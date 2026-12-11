@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/mschulkind-oss/goldfish/schemas/data-provenance.schema.json",
+  "title": "DataProvenance",
+  "description": "Lightweight provenance, trust, and sensitivity hints attached to CLI output that crosses trust or privacy boundaries.",
+  "type": "object",
+  "required": [
+    "provenance",
+    "trust",
+    "sensitivity"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "provenance": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Origin tag, conventionally <system>:<kind> for external or synced data (e.g. github:issue, email:inbound, flapboard:comment) or human / local:<actor> for local origin."
+    },
+    "trust": {
+      "type": "string",
+      "enum": ["trusted", "peer", "untrusted"],
+      "description": "trusted: operator/human-authored or locally verified; peer: another agent or managed workspace inside the same trust boundary; untrusted: external third-party input."
+    },
+    "sensitivity": {
+      "type": "string",
+      "enum": ["public", "internal", "private"],
+      "description": "public: safe for public sinks; internal: workspace/portfolio-internal; private: personal, confidential, or credential-adjacent."
+    },
+    "source_ref": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional upstream URL, message ID, or handle for auditability."
+    }
+  }
+}

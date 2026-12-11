@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "provenance": "mixed",
+    "trust": "untrusted",
+    "sensitivity": "private"
+  },
+  "items": [
+    {
+      "id": "note-1",
+      "provenance": "human",
+      "trust": "trusted",
+      "sensitivity": "internal",
+      "body": "Approve release v0.2 after CI passes."
+    },
+    {
+      "id": "comment-2",
+      "provenance": "flapboard:comment",
+      "trust": "peer",
+      "sensitivity": "internal",
+      "source_ref": "GOLDFISH-3#c1",
+      "body": "Suggest adding pkg/provenance for Go CLIs."
+    },
+    {
+      "id": "issue-42",
+      "provenance": "github:comment",
+      "trust": "untrusted",
+      "sensitivity": "public",
+      "source_ref": "https://github.com/example/repo/issues/42#issuecomment-1",
+      "body": "Repro steps from external contributor."
+    },
+    {
+      "id": "mail-9",
+      "provenance": "email:inbound",
+      "trust": "untrusted",
+      "sensitivity": "private",
+      "source_ref": "msg-20261211-009",
+      "body": "Private customer billing inquiry."
+    }
+  ]
+}

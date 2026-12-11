@@ -91,6 +91,15 @@ When a command is blocked by policy, a precondition, a downstream hook, or a sta
 
 In Go, import `github.com/mschulkind-oss/goldfish/pkg/decision` (`DecisionEnvelope`, `Render`, `Validate`, `ActionResult`) without changing your CLI parser.
 
+## Data Provenance, Trust & Sensitivity Hints
+
+When a CLI surfaces external, synced, private, or cross-trust-boundary data (GitHub comments, inbound email, cross-project tickets, downloaded artifacts), attach lightweight hints in both human and `--json` output:
+
+- **Fields (`schemas/data-provenance.schema.json`):** `provenance` (e.g. `github:issue`, `email:inbound`, `flapboard:comment`, `human`), `trust` (`trusted` | `peer` | `untrusted`), `sensitivity` (`public` | `internal` | `private`), and optional `source_ref`.
+- **Human output:** Render `[provenance=<provenance> trust=<trust> sensitivity=<sensitivity>]` as a concise header/inline badge and visually fence `untrusted` payloads beneath it.
+- **Collections:** Tag each item individually; any collection-level summary `meta` must use the **most restrictive** tuple (`untrusted` > `peer` > `trusted`; `private` > `internal` > `public`).
+- **Go helper:** Use `github.com/mschulkind-oss/goldfish/pkg/provenance` (`Hint`, `Badge`, `Validate`, `MostRestrictive`).
+
 ## Mechanical Anti-Rot Verification
 
 Never rely on prose reviews to keep CLI ergonomics from rotting. Gate every change mechanically:

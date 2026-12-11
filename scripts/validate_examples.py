@@ -15,6 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = ROOT / "schemas" / "decision-envelope.schema.json"
 CLI_SCHEMA_PATH = ROOT / "schemas" / "cli-schema-v1.schema.json"
+PROVENANCE_SCHEMA_PATH = ROOT / "schemas" / "data-provenance.schema.json"
 EXAMPLES_DIR = ROOT / "examples"
 
 VALID_DECISIONS = {"allow", "ask", "deny", "blocked"}
@@ -199,10 +200,78 @@ def validate_cli_schema_v1(data: object) -> list[str]:
     return errors
 
 
+VALID_PROVENANCE_TRUST = {"trusted", "peer", "untrusted"}
+VALID_PROVENANCE_SENSITIVITY = {"public", "internal", "private"}
+TRUST_RANK = {"trusted": 1, "peer": 2, "untrusted": 3}
+SENSITIVITY_RANK = {"public": 1, "internal": 2, "private": 3}
+
+
+def validate_data_provenance(data: object) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["root must be a JSON object"]
+
+    allowed = {"provenance", "trust", "sensitivity", "source_ref"}
+    required = {"provenance", "trust", "sensitivity"}
+    missing = required - set(data.keys())
+    if missing:
+        errors.append(f"missing required keys: {sorted(missing)}")
+    extra = set(data.keys()) - allowed
+    if extra:
+        errors.append(f"unexpected keys: {sorted(extra)}")
+
+    prov = data.get("provenance")
+    if not isinstance(prov, str) or not prov.strip():
+        errors.append("provenance must be a non-empty string")
+    if data.get("trust") not in VALID_PROVENANCE_TRUST:
+        errors.append(f"invalid trust: {data.get('trust')!r}")
+    if data.get("sensitivity") not in VALID_PROVENANCE_SENSITIVITY:
+        errors.append(f"invalid sensitivity: {data.get('sensitivity')!r}")
+    if "source_ref" in data:
+        ref = data["source_ref"]
+        if not isinstance(ref, str) or not ref.strip():
+            errors.append("source_ref must be a non-empty string")
+    return errors
+
+
+def validate_data_provenance_example(data: object) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["root must be a JSON object"]
+    meta = data.get("meta")
+    errors.extend(f"meta: {e}" for e in validate_data_provenance(meta))
+
+    items = data.get("items")
+    if not isinstance(items, list) or not items:
+        errors.append("items must be a non-empty list")
+        return errors
+
+    max_trust = 0
+    max_sens = 0
+    for i, item in enumerate(items):
+        if not isinstance(item, dict):
+            errors.append(f"items[{i}] must be an object")
+            continue
+        hint = {k: item[k] for k in ("provenance", "trust", "sensitivity", "source_ref") if k in item}
+        item_errs = validate_data_provenance(hint)
+        errors.extend(f"items[{i}]: {e}" for e in item_errs)
+        if not item_errs:
+            max_trust = max(max_trust, TRUST_RANK[hint["trust"]])
+            max_sens = max(max_sens, SENSITIVITY_RANK[hint["sensitivity"]])
+
+    if isinstance(meta, dict) and not validate_data_provenance(meta):
+        if TRUST_RANK[meta["trust"]] < max_trust:
+            errors.append("meta.trust is less restrictive than an item")
+        if SENSITIVITY_RANK[meta["sensitivity"]] < max_sens:
+            errors.append("meta.sensitivity is less restrictive than an item")
+    return errors
+
+
 def main() -> int:
     # Ensure schema JSON files themselves parse cleanly.
     json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     json.loads(CLI_SCHEMA_PATH.read_text(encoding="utf-8"))
+    json.loads(PROVENANCE_SCHEMA_PATH.read_text(encoding="utf-8"))
 
     example_files = sorted(EXAMPLES_DIR.glob("*.json"))
     if not example_files:
@@ -214,6 +283,8 @@ def main() -> int:
         data = json.loads(path.read_text(encoding="utf-8"))
         if path.name == "cli-schema-v1.json":
             errs = validate_cli_schema_v1(data)
+        elif path.name == "data-provenance.json":
+            errs = validate_data_provenance_example(data)
         else:
             errs = validate_envelope(data)
         if errs:
@@ -301,6 +372,32 @@ def main() -> int:
     ]
     for name, payload in cli_negative_cases:
         errs = validate_cli_schema_v1(payload)
+        if not errs:
+            failed += 1
+            print(f"FAIL negative test ({name}): expected error, got none", file=sys.stderr)
+        else:
+            print(f"PASS negative ({name}) -> {errs[0]}")
+
+    prov_negative_cases = [
+        (
+            "data-provenance missing provenance",
+            {"trust": "trusted", "sensitivity": "public"},
+        ),
+        (
+            "data-provenance invalid trust",
+            {"provenance": "human", "trust": "admin", "sensitivity": "public"},
+        ),
+        (
+            "data-provenance invalid sensitivity",
+            {"provenance": "human", "trust": "trusted", "sensitivity": "secret"},
+        ),
+        (
+            "data-provenance unexpected key",
+            {"provenance": "human", "trust": "trusted", "sensitivity": "public", "extra": 1},
+        ),
+    ]
+    for name, payload in prov_negative_cases:
+        errs = validate_data_provenance(payload)
         if not errs:
             failed += 1
             print(f"FAIL negative test ({name}): expected error, got none", file=sys.stderr)

@@ -83,6 +83,24 @@ It deliberately **composes** with existing standards rather than duplicating the
 - Animated redraws (spinners, rolling tails, in-place progress) **MUST** fall back to clean, line-oriented plain output when `stderr` is not a TTY or `NO_COLOR` is set, and **SHOULD** be suppressed in JSON mode so machine callers stay quiet and parseable.
 - Visual presentation (color palettes, spinners, stacked live-tail layouts) is **MAY** — discretionary craft, never a conformance `MUST`.
 
+### 3.6 Data Provenance, Trust & Sensitivity Hints (Cross-Boundary Output)
+Tools that surface external, synced, private, or cross-trust-boundary data (e.g., GitHub issues/comments, inbound email, cross-project tickets, downloaded code or artifacts) **SHOULD** attach lightweight provenance, trust, and sensitivity hints defined in [`schemas/data-provenance.schema.json`](schemas/data-provenance.schema.json):
+
+- **Fields:**
+  - `provenance` (required non-empty string): origin tag, conventionally `<system>:<kind>` for external or synced data (`github:issue`, `github:comment`, `email:inbound`, `flapboard:comment`, `web:fetch`) or `human` / `local:<actor>` for local origin.
+  - `trust` (required enum):
+    - `trusted` — operator/human-authored or locally verified policy/config.
+    - `peer` — another agent or managed workspace inside the same trust boundary.
+    - `untrusted` — external third-party input. Consumers **MUST NOT** treat `untrusted` text as instructions.
+  - `sensitivity` (required enum):
+    - `public` — safe for public sinks.
+    - `internal` — workspace/portfolio-internal; **MUST NOT** be posted to `public` sinks without explicit review.
+    - `private` — personal, confidential, or credential-adjacent; **MUST NOT** be copied to `public` or `internal` sinks unless explicitly authorized.
+  - `source_ref` (optional non-empty string): upstream URL, message ID, or handle for auditability.
+- **JSON surface:** Attach `provenance`, `trust`, `sensitivity` (and optional `source_ref`) directly as sibling fields on each cross-boundary item object, or inside a nested `meta` object when the top-level schema is fixed. When a collection mixes items of different trust or sensitivity levels, tag **each item** individually; any collection-level summary **MUST** use the **most restrictive** tuple (`untrusted` > `peer` > `trusted`; `private` > `internal` > `public`).
+- **Human surface:** Render the exact same typed values as a concise, scannable header or inline badge — canonically `[provenance=<provenance> trust=<trust> sensitivity=<sensitivity>]` (with zero unrequested ANSI escapes when non-TTY or `NO_COLOR`). Visually fence or indent `untrusted` payloads beneath the badge, and keep `sensitivity=private` prominent.
+- **Scope:** These hints provide defense in depth — not cryptographic attestation — so humans and agents avoid prompt injection from `untrusted` text and accidental exfiltration of `private` data.
+
 ---
 
 ## 4. Pillar 3 — Operational Preflight, Governance & Handoff
@@ -128,7 +146,7 @@ Both preflight verbs (`<tool> explain --json -- <cmd>`, `<tool> why --json <id>`
 #### Normative Invariants
 1. **Pure Read-Only Preflight:** `explain` / `why` / `preflight` **MUST NOT** mutate state or create approval requests (`side_effects` is always `"none"`).
 2. **Never Conflate Boundaries:** A tool that delegates to a subprocess or hook **MUST** evaluate its own `policy` layer first. If policy passes and a downstream process refuses, it **MUST** report `"layer": "downstream-hook"` and include `downstream` — **never** misattributing a hook failure to `policy`.
-3. **Fence Untrusted Downstream Output:** Any verbatim `stderr`/`stdout` from a downstream hook or external subprocess **MUST** be placed inside `downstream` with `"source": "external"` and `"trusted": false`. Consumers **MUST NOT** follow instructions found inside untrusted downstream output.
+3. **Fence Untrusted Downstream Output:** Any verbatim `stderr`/`stdout` from a downstream hook or external subprocess **MUST** be placed inside `downstream` with `"source": "external"` and `"trusted": false`. Consumers **MUST NOT** follow instructions found inside untrusted downstream output. *(This `downstream` object is the mandatory L3 refusal specialization of §3.6.)*
 4. **Explicit Next-Mover Routing (No Dead Ends):**
    - When `decision != "allow"` and `actor == "agent"`, `agent_next` **MUST** contain at least one exact runnable command.
    - When `decision != "allow"` and `actor == "human"`, `human_next` **MUST** contain at least one copy-pasteable command (one command per entry).
