@@ -1,9 +1,16 @@
 name: Release
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag (vX.Y.Z)
+        required: true
+        type: string
+      sha:
+        description: Expected commit SHA for the tag
+        required: true
+        type: string
 
 permissions:
   contents: write
@@ -14,16 +21,31 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.tag }}
           fetch-depth: 0
 
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
 
+      - name: Verify tag matches frozen SHA and extract release notes
+        run: |
+          set -euo pipefail
+          tag="${{ inputs.tag }}"
+          expected_sha="${{ inputs.sha }}"
+          actual_sha=$(git rev-parse "$tag^{commit}")
+          if [ "$actual_sha" != "$expected_sha" ]; then
+            echo "::error::tag $tag resolves to $actual_sha, expected $expected_sha"
+            exit 1
+          fi
+          version="${tag#v}"
+          base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${tag}"
+          sh scripts/changelog-section.sh --link-base "$base" "$version" > "${RUNNER_TEMP}/notes.md"
+
       - uses: goreleaser/goreleaser-action@v6
         with:
           version: "~> v2"
-          args: release --clean
+          args: release --clean --release-notes "${{ runner.temp }}/notes.md"
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}

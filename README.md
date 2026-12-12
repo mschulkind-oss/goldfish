@@ -68,6 +68,7 @@ goldfish check ./mycli --level 3 --probes goldfish.json
 | [`examples/`](examples/) | Worked Decision Envelope, CLI Schema v1, and Data Provenance JSON fixtures verified by [`scripts/validate_examples.py`](scripts/validate_examples.py). |
 | [`roadmap.md`](roadmap.md) | Current status, settled architecture rulings, and next milestones. |
 | [`docs/reference/related-work.md`](docs/reference/related-work.md) | External design inspiration (AWS Cedar / Lean 4, CaMeL, `statemap`, sibling CLI specs). |
+| [`docs/reference/release-process.md`](docs/reference/release-process.md) | Exact-commit pre-tag release gate (`just release`, `tools/release-gate/`, `CHANGELOG.md`). |
 | [`docs/research/agent-cli-landscape.md`](docs/research/agent-cli-landscape.md) | 2026 prior-art survey (`CLI Schema v1`, `CLI Agent Spec`, `Machine Mode`, `aclig.dev`) and empirical failure studies. |
 
 ## Development

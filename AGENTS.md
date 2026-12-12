@@ -20,6 +20,7 @@ Repo-specific architecture, commands, and constraints.
 - **`llms.txt`** — Compact agent-facing entry point at repo root.
 - **`roadmap.md`** — Priority order and settled architecture rulings (`OQ-1`–`OQ-3`).
 - **`docs/reference/related-work.md`** — Pointers to external formal-methods, provenance, and CLI standards (Cedar/Lean 4, CaMeL, `statemap`, sibling specs).
+- **`docs/reference/release-process.md`** — Exact-commit pre-tag release gate (`release-request.yml` -> `release.yml`), `tools/release-gate/`, and `CHANGELOG.md` contract.
 
 ## Commands
 
