@@ -26,7 +26,7 @@ jobs:
         with:
           ref: ${{ inputs.sha || github.sha }}
 
-      - uses: jdx/mise-action@v2
+      - uses: jdx/mise-action@v5
 
       - name: Quality gate
         run: just check-ci
