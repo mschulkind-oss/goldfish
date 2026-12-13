@@ -19,12 +19,12 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.tag }}
           fetch-depth: 0
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
 
@@ -42,7 +42,7 @@ jobs:
           base="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${tag}"
           sh scripts/changelog-section.sh --link-base "$base" "$version" > "${RUNNER_TEMP}/notes.md"
 
-      - uses: goreleaser/goreleaser-action@v6
+      - uses: goreleaser/goreleaser-action@v7
         with:
           version: "~> v2"
           args: release --clean --release-notes "${{ runner.temp }}/notes.md"
