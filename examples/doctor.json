@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "ok": true,
+  "checks": [
+    {
+      "name": "state-dir-writable",
+      "status": "pass",
+      "required": true,
+      "message": "State directory is writable."
+    },
+    {
+      "name": "cgroup-quota",
+      "status": "warn",
+      "required": false,
+      "message": "Read-only /sys/fs/cgroup; falling back to GOMAXPROCS.",
+      "fix": "Run under cgroup-delegated launcher if strict CPU quota enforcement is needed."
+    }
+  ],
+  "paths": [
+    {
+      "name": "ledger",
+      "path": "/home/user/.local/share/mytool/ledger.db",
+      "tier": "data",
+      "backed_up": true
+    },
+    {
+      "name": "index-cache",
+      "path": "/home/user/.cache/mytool",
+      "tier": "cache",
+      "backed_up": false
+    }
+  ]
+}

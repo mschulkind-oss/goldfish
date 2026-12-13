@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCHEMA_PATH = ROOT / "schemas" / "decision-envelope.schema.json"
 CLI_SCHEMA_PATH = ROOT / "schemas" / "cli-schema-v1.schema.json"
 PROVENANCE_SCHEMA_PATH = ROOT / "schemas" / "data-provenance.schema.json"
+DOCTOR_SCHEMA_PATH = ROOT / "schemas" / "doctor.schema.json"
 EXAMPLES_DIR = ROOT / "examples"
 
 VALID_DECISIONS = {"allow", "ask", "deny", "blocked"}
@@ -267,11 +268,81 @@ def validate_data_provenance_example(data: object) -> list[str]:
     return errors
 
 
+VALID_DOCTOR_STATUS = {"pass", "warn", "fail", "skip"}
+VALID_STORAGE_TIERS = {"data", "config", "state", "cache", "scratch"}
+
+
+def validate_doctor_report(data: object) -> list[str]:
+    errors: list[str] = []
+    if not isinstance(data, dict):
+        return ["root must be a JSON object"]
+
+    allowed_top = {"schema_version", "ok", "checks", "paths"}
+    required_top = {"schema_version", "ok", "checks"}
+    missing = required_top - set(data.keys())
+    if missing:
+        errors.append(f"missing required keys: {sorted(missing)}")
+    extra = set(data.keys()) - allowed_top
+    if extra:
+        errors.append(f"unexpected top-level keys: {sorted(extra)}")
+
+    if data.get("schema_version") != 1 or isinstance(data.get("schema_version"), bool):
+        errors.append("schema_version must be integer 1")
+    if not isinstance(data.get("ok"), bool):
+        errors.append("ok must be a boolean")
+
+    checks = data.get("checks")
+    if not isinstance(checks, list):
+        errors.append("checks must be a list")
+    else:
+        for i, chk in enumerate(checks):
+            if not isinstance(chk, dict):
+                errors.append(f"checks[{i}] must be an object")
+                continue
+            extra_c = set(chk.keys()) - {"name", "status", "required", "message", "fix"}
+            if extra_c:
+                errors.append(f"checks[{i}] unexpected keys: {sorted(extra_c)}")
+            if not isinstance(chk.get("name"), str) or not chk["name"].strip():
+                errors.append(f"checks[{i}].name must be a non-empty string")
+            if chk.get("status") not in VALID_DOCTOR_STATUS:
+                errors.append(f"checks[{i}].status invalid: {chk.get('status')!r}")
+            if not isinstance(chk.get("message"), str) or not chk["message"].strip():
+                errors.append(f"checks[{i}].message must be a non-empty string")
+            if "required" in chk and not isinstance(chk["required"], bool):
+                errors.append(f"checks[{i}].required must be a boolean")
+            if "fix" in chk and (not isinstance(chk["fix"], str) or not chk["fix"].strip()):
+                errors.append(f"checks[{i}].fix must be a non-empty string")
+
+    if "paths" in data:
+        paths = data["paths"]
+        if not isinstance(paths, list):
+            errors.append("paths must be a list")
+        else:
+            for i, p in enumerate(paths):
+                if not isinstance(p, dict):
+                    errors.append(f"paths[{i}] must be an object")
+                    continue
+                extra_p = set(p.keys()) - {"name", "path", "tier", "backed_up"}
+                if extra_p:
+                    errors.append(f"paths[{i}] unexpected keys: {sorted(extra_p)}")
+                if not isinstance(p.get("name"), str) or not p["name"].strip():
+                    errors.append(f"paths[{i}].name must be a non-empty string")
+                if not isinstance(p.get("path"), str) or not p["path"].strip():
+                    errors.append(f"paths[{i}].path must be a non-empty string")
+                if p.get("tier") not in VALID_STORAGE_TIERS:
+                    errors.append(f"paths[{i}].tier invalid: {p.get('tier')!r}")
+                if "backed_up" in p and not isinstance(p["backed_up"], bool):
+                    errors.append(f"paths[{i}].backed_up must be a boolean")
+
+    return errors
+
+
 def main() -> int:
     # Ensure schema JSON files themselves parse cleanly.
     json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     json.loads(CLI_SCHEMA_PATH.read_text(encoding="utf-8"))
     json.loads(PROVENANCE_SCHEMA_PATH.read_text(encoding="utf-8"))
+    json.loads(DOCTOR_SCHEMA_PATH.read_text(encoding="utf-8"))
 
     example_files = sorted(EXAMPLES_DIR.glob("*.json"))
     if not example_files:
@@ -285,6 +356,8 @@ def main() -> int:
             errs = validate_cli_schema_v1(data)
         elif path.name == "data-provenance.json":
             errs = validate_data_provenance_example(data)
+        elif path.name == "doctor.json":
+            errs = validate_doctor_report(data)
         else:
             errs = validate_envelope(data)
         if errs:
@@ -398,6 +471,28 @@ def main() -> int:
     ]
     for name, payload in prov_negative_cases:
         errs = validate_data_provenance(payload)
+        if not errs:
+            failed += 1
+            print(f"FAIL negative test ({name}): expected error, got none", file=sys.stderr)
+        else:
+            print(f"PASS negative ({name}) -> {errs[0]}")
+
+    doctor_negative_cases = [
+        (
+            "doctor missing checks",
+            {"schema_version": 1, "ok": True},
+        ),
+        (
+            "doctor invalid check status",
+            {"schema_version": 1, "ok": False, "checks": [{"name": "db", "status": "broken", "message": "bad"}]},
+        ),
+        (
+            "doctor invalid storage tier",
+            {"schema_version": 1, "ok": True, "checks": [], "paths": [{"name": "tmp", "path": "/tmp", "tier": "ephemeral"}]},
+        ),
+    ]
+    for name, payload in doctor_negative_cases:
+        errs = validate_doctor_report(payload)
         if not errs:
             failed += 1
             print(f"FAIL negative test ({name}): expected error, got none", file=sys.stderr)

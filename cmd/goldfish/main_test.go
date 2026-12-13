@@ -142,4 +142,18 @@ func TestCheckMultiBinaryAndDirAndDashDash(t *testing.T) {
 	if !interpRep.OK {
 		t.Errorf("expected interpreted CLI to pass L1, got %+v", interpRep)
 	}
+
+	// Multi-binary --good-citizen --json aggregates advisory_passed / advisory_warned.
+	out.Reset()
+	errBuf.Reset()
+	if code := run([]string{"check", binA, binB, "--level", "1", "--good-citizen", "--json"}, &out, &errBuf); code != 0 {
+		t.Fatalf("multi --good-citizen --json exited %d: %s", code, errBuf.String())
+	}
+	var gcBatch check.BatchReport
+	if err := json.Unmarshal(out.Bytes(), &gcBatch); err != nil {
+		t.Fatalf("unmarshal gc BatchReport: %v\n%s", err, out.String())
+	}
+	if !gcBatch.OK || gcBatch.TotalBinaries != 2 || gcBatch.AdvisoryPassed == 0 || gcBatch.AdvisoryWarned == 0 || len(gcBatch.Reports) != 2 {
+		t.Errorf("unexpected gc BatchReport: %+v", gcBatch)
+	}
 }

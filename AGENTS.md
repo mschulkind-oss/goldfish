@@ -8,7 +8,8 @@ Repo-specific architecture, commands, and constraints.
 - **`schemas/decision-envelope.schema.json`** — JSON Schema (draft-07) for the operational Decision Envelope.
 - **`schemas/cli-schema-v1.schema.json`** — JSON Schema (draft-07) for L2 `__schema` discovery (`CLI Schema v1`).
 - **`schemas/data-provenance.schema.json`** — JSON Schema (draft-07) for cross-boundary `provenance`, `trust`, and `sensitivity` hints.
-- **`examples/`** — Worked Decision Envelope, CLI Schema v1, and Data Provenance fixtures validated by `scripts/validate_examples.py`.
+- **`schemas/doctor.schema.json`** — JSON Schema (draft-07) for Good Citizen `doctor --json` capability and storage `paths` reports.
+- **`examples/`** — Worked Decision Envelope, CLI Schema v1, Data Provenance, and Doctor fixtures validated by `scripts/validate_examples.py`.
 - **`cmd/goldfish/`** — Zero-dependency Go black-box conformance runner (`goldfish`) that dogfoods `SPEC.md` itself.
 - **`internal/check/`** — Black-box probe engine for L1–L3 checks.
 - **`pkg/decision/`** — Zero-dependency Go Decision Envelope validator, renderer, `PolicyTrace` attribution, and `ActionResult` streaming-vs-JSON helper.

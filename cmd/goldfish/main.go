@@ -347,6 +347,8 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 		batch.Reports = append(batch.Reports, rep)
 		batch.PassedFindings += rep.Passed
 		batch.FailedFindings += rep.Failed
+		batch.AdvisoryPassed += rep.AdvisoryPassed
+		batch.AdvisoryWarned += rep.AdvisoryWarned
 		if rep.OK {
 			batch.PassedBinaries++
 		} else {
@@ -366,8 +368,13 @@ func runCheck(args []string, stdout, stderr io.Writer) int {
 			}
 			printReportTable(rep, stdout)
 		}
-		fmt.Fprintf(stdout, "\nBatch summary: %d/%d binaries passed (%d findings passed, %d failed)\n",
-			batch.PassedBinaries, batch.TotalBinaries, batch.PassedFindings, batch.FailedFindings)
+		if batch.AdvisoryPassed > 0 || batch.AdvisoryWarned > 0 {
+			fmt.Fprintf(stdout, "\nBatch summary: %d/%d binaries passed (%d findings passed, %d failed; advisory: %d passed, %d warnings)\n",
+				batch.PassedBinaries, batch.TotalBinaries, batch.PassedFindings, batch.FailedFindings, batch.AdvisoryPassed, batch.AdvisoryWarned)
+		} else {
+			fmt.Fprintf(stdout, "\nBatch summary: %d/%d binaries passed (%d findings passed, %d failed)\n",
+				batch.PassedBinaries, batch.TotalBinaries, batch.PassedFindings, batch.FailedFindings)
+		}
 	}
 
 	if !batch.OK {

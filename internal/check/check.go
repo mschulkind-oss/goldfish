@@ -92,6 +92,8 @@ type BatchReport struct {
 	FailedBinaries  int      `json:"failed_binaries"`
 	PassedFindings  int      `json:"passed_findings"`
 	FailedFindings  int      `json:"failed_findings"`
+	AdvisoryPassed  int      `json:"advisory_passed,omitempty"`
+	AdvisoryWarned  int      `json:"advisory_warned,omitempty"`
 	Reports         []Report `json:"reports"`
 }
 
@@ -829,7 +831,64 @@ func runGoodCitizen(ctx context.Context, bin string, prefixArgs, matchedDiscArgs
 		})
 	}
 
-	// 3. Optional SIGTERM process-group reaping probe when configured in goldfish.json.
+	// 3. Advisory paths --json / info --json storage visibility check.
+	pathCandidates := [][]string{
+		{"paths", "--json"},
+		{"paths", "--output", "json"},
+		{"info", "--json"},
+		{"info", "--output", "json"},
+	}
+	pathsOK := false
+	var pathsAttempts []string
+	for _, cand := range pathCandidates {
+		r := runIsolated(ctx, bin, prefixArgs, cand, timeout, false)
+		if r.timedOut {
+			pathsAttempts = append(pathsAttempts, fmt.Sprintf("%v timed out after %s", cand, timeout))
+			continue
+		}
+		if r.runErr != nil {
+			pathsAttempts = append(pathsAttempts, fmt.Sprintf("%v exec_err=%v", cand, r.runErr))
+			continue
+		}
+		if r.exitCode != 0 {
+			pathsAttempts = append(pathsAttempts, fmt.Sprintf("%v exit=%d", cand, r.exitCode))
+			continue
+		}
+		if len(r.written) > 0 {
+			pathsAttempts = append(pathsAttempts, fmt.Sprintf("%v wrote files: %v", cand, r.written))
+			continue
+		}
+		var obj map[string]any
+		if err := json.Unmarshal([]byte(r.stdout), &obj); err != nil {
+			pathsAttempts = append(pathsAttempts, fmt.Sprintf("%v invalid_json=%v", cand, err))
+			continue
+		}
+		if ansiRe.MatchString(r.stdout) {
+			pathsAttempts = append(pathsAttempts, fmt.Sprintf("%v emitted ANSI", cand))
+			continue
+		}
+		pathsOK = true
+		add(Finding{
+			ID:       "gc-paths-json",
+			Level:    0,
+			Advisory: true,
+			OK:       true,
+			Detail:   fmt.Sprintf("%v returned a clean JSON storage/paths object with zero side effects", cand),
+		})
+		break
+	}
+	if !pathsOK {
+		add(Finding{
+			ID:       "gc-paths-json",
+			Level:    0,
+			Advisory: true,
+			OK:       false,
+			Detail:   fmt.Sprintf("no read-only paths/info JSON surface detected (%s)", strings.Join(pathsAttempts, "; ")),
+			Fix:      "For tools with implicit storage, consider exposing `paths --json` or `info --json` reporting canonical data vs. cache/state paths (see GOOD-CITIZEN.md §1).",
+		})
+	}
+
+	// 4. Optional SIGTERM process-group reaping probe when configured in goldfish.json.
 	if probes != nil && probes.ShutdownProbe != nil && len(probes.ShutdownProbe.Args) > 0 {
 		probeSIGTERMReaping(ctx, bin, prefixArgs, probes.ShutdownProbe, add)
 	}

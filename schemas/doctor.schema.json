@@ -1,0 +1,97 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://github.com/mschulkind-oss/goldfish/schemas/doctor.schema.json",
+  "title": "DoctorReport",
+  "description": "Structured JSON report for `<tool> doctor --json`, distinguishing required vs. optional capabilities and optionally surfacing storage tiers.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "ok",
+    "checks"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "integer",
+      "const": 1,
+      "description": "Doctor report schema version."
+    },
+    "ok": {
+      "type": "boolean",
+      "description": "True when all required checks pass; optional warnings alone may keep ok true."
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/DoctorCheck"
+      },
+      "description": "Ordered list of capability, dependency, and environment checks."
+    },
+    "paths": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/StoragePath"
+      },
+      "description": "Optional list of implicit or configured storage paths by durability tier."
+    }
+  },
+  "definitions": {
+    "DoctorCheck": {
+      "type": "object",
+      "required": ["name", "status", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Stable check identifier."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pass", "warn", "fail", "skip"],
+          "description": "Outcome of this check."
+        },
+        "required": {
+          "type": "boolean",
+          "description": "Whether this capability is required (true) or optional/degradable (false)."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Concise human-readable status summary."
+        },
+        "fix": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional exact command or next step to resolve a warn/fail status."
+        }
+      }
+    },
+    "StoragePath": {
+      "type": "object",
+      "required": ["name", "path", "tier"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Logical store or directory name."
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Resolved filesystem path."
+        },
+        "tier": {
+          "type": "string",
+          "enum": ["data", "config", "state", "cache", "scratch"],
+          "description": "Durability tier per GOOD-CITIZEN.md §1."
+        },
+        "backed_up": {
+          "type": "boolean",
+          "description": "Whether this path holds canonical data worth backing up."
+        }
+      }
+    }
+  }
+}

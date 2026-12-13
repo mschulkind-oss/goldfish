@@ -19,7 +19,7 @@ func TestRepoExamplesValidate(t *testing.T) {
 	}
 	for _, path := range matches {
 		base := filepath.Base(path)
-		if base == "cli-schema-v1.json" || base == "data-provenance.json" {
+		if base == "cli-schema-v1.json" || base == "data-provenance.json" || base == "doctor.json" {
 			continue
 		}
 		t.Run(filepath.Base(path), func(t *testing.T) {

@@ -215,6 +215,10 @@ func TestGoodCitizenAdvisoryProbes(t *testing.T) {
 		"    printf '{\"ok\":true,\"capabilities\":{\"required\":[],\"optional\":[\"ionice\"]}}\\n'\n" +
 		"    exit 0\n" +
 		"    ;;\n" +
+		"  paths)\n" +
+		"    printf '{\"paths\":[{\"name\":\"data\",\"path\":\"/tmp/x\",\"tier\":\"data\"}]}\\n'\n" +
+		"    exit 0\n" +
+		"    ;;\n" +
 		"  serve)\n" +
 		"    trap 'exit 0' TERM\n" +
 		"    sleep 30 &\n" +
@@ -245,8 +249,8 @@ func TestGoodCitizenAdvisoryProbes(t *testing.T) {
 	if !rep.OK {
 		t.Fatalf("expected goodcli to pass L1, findings: %+v", rep.Findings)
 	}
-	if rep.AdvisoryPassed != 3 || rep.AdvisoryWarned != 0 {
-		t.Fatalf("expected 3 advisory passed and 0 warned, got passed=%d warned=%d findings=%+v",
+	if rep.AdvisoryPassed != 4 || rep.AdvisoryWarned != 0 {
+		t.Fatalf("expected 4 advisory passed and 0 warned, got passed=%d warned=%d findings=%+v",
 			rep.AdvisoryPassed, rep.AdvisoryWarned, rep.Findings)
 	}
 
@@ -269,8 +273,8 @@ func TestGoodCitizenAdvisoryProbes(t *testing.T) {
 	if !rep2.OK {
 		t.Fatalf("advisory warnings must not fail rep.OK; got failed=%d findings=%+v", rep2.Failed, rep2.Findings)
 	}
-	if rep2.AdvisoryWarned != 1 {
-		t.Fatalf("expected 1 advisory warning (gc-doctor-json), got %d findings=%+v", rep2.AdvisoryWarned, rep2.Findings)
+	if rep2.AdvisoryWarned != 2 {
+		t.Fatalf("expected 2 advisory warnings (gc-doctor-json, gc-paths-json), got %d findings=%+v", rep2.AdvisoryWarned, rep2.Findings)
 	}
 }
 
@@ -386,6 +390,40 @@ func TestRound1SurveyCheckFixes(t *testing.T) {
 		}
 		if !strings.Contains(f.Fix, "launcher wrapper writing into $HOME/.local") {
 			t.Errorf("expected launcher wrapper hint in Fix, got %q", f.Fix)
+		}
+	})
+
+	t.Run("gc-paths-json passes on clean JSON and warns when missing", func(t *testing.T) {
+		binWithPaths := filepath.Join(t.TempDir(), "withpaths")
+		scriptWithPaths := "#!/bin/sh\n" +
+			"case \"$1\" in\n" +
+			"  --help) printf 'Usage: withpaths\\nExamples:\\n  withpaths paths --json\\n'; exit 0 ;;\n" +
+			"  paths) printf '{\"paths\":[{\"name\":\"data\",\"path\":\"/tmp/x\",\"tier\":\"data\"}]}\\n'; exit 0 ;;\n" +
+			"  *) exit 2 ;;\n" +
+			"esac\n"
+		if err := os.WriteFile(binWithPaths, []byte(scriptWithPaths), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		rep := Run(context.Background(), Options{Binary: binWithPaths, Level: 1, GoodCitizen: true})
+		f := findFinding(t, rep, "gc-paths-json")
+		if !f.OK || !f.Advisory {
+			t.Fatalf("expected gc-paths-json advisory pass, got %+v", f)
+		}
+
+		binWithoutPaths := filepath.Join(t.TempDir(), "nopaths")
+		scriptWithoutPaths := "#!/bin/sh\n" +
+			"if [ \"$1\" = \"--help\" ]; then\n" +
+			"  printf 'Usage: nopaths\\nExamples:\\n  nopaths run\\n'\n" +
+			"  exit 0\n" +
+			"fi\n" +
+			"exit 2\n"
+		if err := os.WriteFile(binWithoutPaths, []byte(scriptWithoutPaths), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		repNo := Run(context.Background(), Options{Binary: binWithoutPaths, Level: 1, GoodCitizen: true})
+		fNo := findFinding(t, repNo, "gc-paths-json")
+		if fNo.OK || !fNo.Advisory {
+			t.Fatalf("expected gc-paths-json advisory warning when missing, got %+v", fNo)
 		}
 	})
 }
