@@ -39,6 +39,17 @@ When shipping a CLI inside a **YOLO pack**, **Claude plugin**, or repo `AGENTS.m
 - **Never copy flags or subcommand lists into briefings:** They bloat context on every turn and rot as soon as the binary changes. Let the binary own the live reference.
 - **Put multi-step workflows in on-demand skills:** Only load workflow recipes (e.g., release flow, incident triage) when the task matches — not on every session.
 
+## Version & Build Identity
+
+Follow the [spec's build provenance guidance](../../SPEC.md#24-version--build-identity-guidance) to help users identify the executable actually running when debugging stale installs or mismatched services:
+
+- **Expose explicit diagnostics:** Offer a discoverable, read-only version command with human and structured output. Include release version, full known source revision in structured output, and explicit clean/dirty/unknown source state. Unknown never means clean; a dirty build's revision does not identify its exact source. Shorten revisions for human output if useful.
+- **Embed identity at build time:** Use compiler version-control metadata or explicit build stamps. Preserve unknown for source archives or missing metadata. Never derive the running binary's identity from an arbitrary current checkout, and keep environment-overridden display labels separate from embedded identity.
+- **Keep display quiet:** Prefer explicit version/doctor diagnostics and one identity record at long-running startup (or a persistent About view/footer). Avoid per-invocation banners and metadata added to every normal JSON payload. Any optional banner belongs on stderr with an opt-out.
+- **Distinguish components and content:** Label client/server or host/jail identities separately. A source-snapshot digest (a content hash), an executable-byte digest, and a launcher/file path identify different things. A live process can outlast an install replacement; hashing the new file at its old path does not identify the running process.
+- **Keep extras optional and private:** Target, toolchain, and packaging details can help diagnostics. Do not require build timestamps or expose private repository URLs or source/home paths by default. Separate observation time from build time. Neither revisions nor digests prove authenticated origin. Inspect unfamiliar binaries without executing them where possible; `--version` executes the file.
+- **Test supported promises:** Check read-only behavior, parseable/stable structured fields, and explicit unknowns. Cover unrelated checkouts, missing metadata, dirty source, display overrides, wrappers, client/server mismatch, and live executable replacement as applicable. These are tests for the tool's own suite, not existing Goldfish build-identity probes or a mandatory field schema.
+
 ## Long-Running, Parallel & Debuggable Commands
 
 These are strong craft guidelines — not rigid visual mandates. The goal is making slow or concurrent commands effortless for a human to watch and easy for both humans and agents to debug:

@@ -50,6 +50,34 @@ It deliberately **composes** with existing standards rather than duplicating the
 
 ### 2.3 Provenance Banner (Optional)
 - Tools that print a startup provenance banner (`<tool> <version> | <platform> | <context>`) **MUST** write it to `stderr` only, **MUST** provide an env-var opt-out (e.g. `<TOOL>_NO_BANNER=1`), and **MUST NEVER** emit it on `stdout`.
+- A banner is optional display context. For evidence about the executable actually running, follow [Version & Build Identity](#24-version--build-identity-guidance).
+
+### 2.4 Version & Build Identity (Guidance)
+
+To diagnose stale installations and mismatched processes, CLIs **SHOULD** offer a discoverable, read-only version command (`--version` or `version`) with human and structured output. **Build provenance** here means information about the source and build behind the running executable; self-reported metadata alone does not authenticate its origin. This guidance recommends capabilities, not a universal field schema or new mandatory conformance probe.
+
+#### What to report
+
+- **Core information:** Report the application/release version, embedded source revision when known (for Git, the commit ID), and whether the source differed from that revision when built. Represent source state explicitly as clean, dirty (local changes), or unknown. Missing revision or source-state information **SHOULD** be explicitly unknown, never inferred as clean. A dirty build's commit identifies a base revision, not its exact source.
+- **Human and machine forms:** Abbreviate revisions for human scanning if useful; retain full known revisions in structured output. Document field meanings and the representation of unknown values; keep types stable. Derive both forms from the same information.
+- **Optional diagnostics:** Target operating system/architecture, compiler/toolchain version, distributor/package identifier, and digests (hashes identifying particular content) can help distinguish builds sharing a release version. Name what each digest covers: a source snapshot and an executable's bytes are different identities. A file path is location context, not byte identity. No fixed optional field list applies to every language or tool.
+- **Time and privacy:** Do not require a wall-clock build timestamp; it can prevent identical inputs from producing identical outputs. Keep observation/startup times distinct from build times. Avoid exposing private repository URLs or absolute source/home paths in public diagnostics; reserve sensitive local details for explicit diagnostic requests.
+
+#### When to display it
+
+- Prefer explicit version output and relevant `doctor`/`status` or error diagnostics. Long-running processes **SHOULD** record their identity once at startup in diagnostic logs; long-running applications may instead keep it visible in an About view or footer. Root help may include a concise version, but should point to the complete diagnostic surface rather than repeat every field.
+- Avoid automatic banners on every invocation or adding build metadata to every normal JSON payload. Preserve existing stdout and response-schema contracts; optional banners remain subject to [Provenance Banner](#23-provenance-banner-optional).
+- When client and server, host and jail, or other cooperating processes can differ, report each identity separately and label which component it describes. Inherited or environment-overridden display versions **SHOULD NOT** replace the running executable's embedded identity.
+
+#### How to derive it
+
+- Embed known information at build time using native compiler version-control metadata or explicit build stamps. Preserve unknown values when building from source archives or without version-control information. Avoid runtime Git queries when an embedded answer exists; never identify the running executable from an arbitrary current checkout.
+- Distinguish the running executable from a launcher, wrapper, symlink, or newly installed file at the same path. A daemon can keep running after its executable has been replaced. If computing a running-executable digest, hash the running image where the platform permits it; otherwise disclose the limitation rather than claim that the replacement file identifies the live process.
+- When assessing an unfamiliar executable, prefer non-executing metadata inspection where available. Calling its `--version` runs that executable. Neither a revision nor a digest proves a signer or authenticated origin; verification claims need separate evidence and a description of what was verified.
+
+#### Verification
+
+Tools **SHOULD** test their advertised identity surfaces for read-only behavior, parseable structured output, stable fields, and honest unknown values. Useful regression cases include an unrelated tagged checkout, missing version-control metadata, dirty source with unchanged commit, display-version overrides, wrappers/symlinks, client/server mismatch, and a process that survives executable replacement. Test the cases the tool supports without requiring Git availability, timestamps, optional digests, or signature claims. These are author-side tests; this section does not imply that the Goldfish runner already checks build identity.
 
 ### 2.4 Happy Path Onboarding, Forward-Pointers & Empty States (Guidance)
 - **Script-safe forward-pointers:** Setup and lifecycle verbs (`init`, `adopt`, `doctor`) **SHOULD** surface the likely next command(s) on `stderr` (or structured `next_steps` in JSON) so humans and agents always see the next step without polluting pipeable `stdout`.
