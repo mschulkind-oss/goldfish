@@ -888,7 +888,42 @@ func runGoodCitizen(ctx context.Context, bin string, prefixArgs, matchedDiscArgs
 		})
 	}
 
-	// 4. Optional SIGTERM process-group reaping probe when configured in goldfish.json.
+	// 4. Advisory automatic-retention check when the binary exposes `gc` or `prune`.
+	for _, verb := range []string{"gc", "prune"} {
+		r := runIsolated(ctx, bin, prefixArgs, []string{verb, "--help"}, timeout, false)
+		if r.timedOut || r.runErr != nil || r.exitCode != 0 || strings.TrimSpace(r.stdout) == "" {
+			continue
+		}
+		low := strings.ToLower(r.stdout)
+		mentionsAuto := false
+		for _, kw := range []string{"auto", "retention", "ttl", "headroom", "max-bytes", "max-size", "keep-last", "keep-", "cap", "limit"} {
+			if strings.Contains(low, kw) {
+				mentionsAuto = true
+				break
+			}
+		}
+		if mentionsAuto {
+			add(Finding{
+				ID:       "gc-auto-retention",
+				Level:    0,
+				Advisory: true,
+				OK:       true,
+				Detail:   fmt.Sprintf("`%s --help` documents retention/cap or automatic GC behavior", verb),
+			})
+		} else {
+			add(Finding{
+				ID:       "gc-auto-retention",
+				Level:    0,
+				Advisory: true,
+				OK:       false,
+				Detail:   fmt.Sprintf("`%s --help` describes manual cleanup without mentioning automatic retention caps or headroom-aware auto-GC", verb),
+				Fix:      "Enforce default retention caps automatically on write/startup (and check filesystem headroom before heavy writes) rather than relying solely on manual `gc` (see GOOD-CITIZEN.md §2).",
+			})
+		}
+		break
+	}
+
+	// 5. Optional SIGTERM process-group reaping probe when configured in goldfish.json.
 	if probes != nil && probes.ShutdownProbe != nil && len(probes.ShutdownProbe.Args) > 0 {
 		probeSIGTERMReaping(ctx, bin, prefixArgs, probes.ShutdownProbe, add)
 	}

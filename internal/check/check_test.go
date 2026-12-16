@@ -276,6 +276,61 @@ func TestGoodCitizenAdvisoryProbes(t *testing.T) {
 	if rep2.AdvisoryWarned != 2 {
 		t.Fatalf("expected 2 advisory warnings (gc-doctor-json, gc-paths-json), got %d findings=%+v", rep2.AdvisoryWarned, rep2.Findings)
 	}
+
+	// 3. CLI exposing manual-only `gc --help` gets an advisory warning on gc-auto-retention,
+	// while a CLI documenting automatic retention caps passes gc-auto-retention.
+	manualGC := filepath.Join(t.TempDir(), "manualgc")
+	manualGCContent := "#!/bin/sh\n" +
+		"if [ \"$1\" = \"--help\" ]; then\n" +
+		"  printf 'Usage: manualgc <cmd>\\n\\nExamples:\\n  manualgc gc\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"if [ \"$1\" = \"gc\" ] && [ \"$2\" = \"--help\" ]; then\n" +
+		"  printf 'Usage: manualgc gc\\n\\nDeletes old snapshots in this checkout.\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"exit 2\n"
+	if err := os.WriteFile(manualGC, []byte(manualGCContent), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	repManual := Run(context.Background(), Options{Binary: manualGC, Level: 1, GoodCitizen: true})
+	if !repManual.OK {
+		t.Fatalf("advisory gc-auto-retention warning must not fail rep.OK")
+	}
+	foundWarn := false
+	for _, f := range repManual.Findings {
+		if f.ID == "gc-auto-retention" && f.Advisory && !f.OK {
+			foundWarn = true
+		}
+	}
+	if !foundWarn {
+		t.Fatalf("expected advisory warning gc-auto-retention for manual-only gc, got %+v", repManual.Findings)
+	}
+
+	autoGC := filepath.Join(t.TempDir(), "autogc")
+	autoGCContent := "#!/bin/sh\n" +
+		"if [ \"$1\" = \"--help\" ]; then\n" +
+		"  printf 'Usage: autogc <cmd>\\n\\nExamples:\\n  autogc gc\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"if [ \"$1\" = \"gc\" ] && [ \"$2\" = \"--help\" ]; then\n" +
+		"  printf 'Usage: autogc gc\\n\\nAuto-prunes on write with default retention cap and headroom floor.\\n'\n" +
+		"  exit 0\n" +
+		"fi\n" +
+		"exit 2\n"
+	if err := os.WriteFile(autoGC, []byte(autoGCContent), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	repAuto := Run(context.Background(), Options{Binary: autoGC, Level: 1, GoodCitizen: true})
+	foundPass := false
+	for _, f := range repAuto.Findings {
+		if f.ID == "gc-auto-retention" && f.Advisory && f.OK {
+			foundPass = true
+		}
+	}
+	if !foundPass {
+		t.Fatalf("expected advisory pass gc-auto-retention for auto-GC tool, got %+v", repAuto.Findings)
+	}
 }
 
 func findFinding(t *testing.T, rep Report, id string) Finding {
