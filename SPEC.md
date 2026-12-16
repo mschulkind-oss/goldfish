@@ -51,6 +51,11 @@ It deliberately **composes** with existing standards rather than duplicating the
 ### 2.3 Provenance Banner (Optional)
 - Tools that print a startup provenance banner (`<tool> <version> | <platform> | <context>`) **MUST** write it to `stderr` only, **MUST** provide an env-var opt-out (e.g. `<TOOL>_NO_BANNER=1`), and **MUST NEVER** emit it on `stdout`.
 
+### 2.4 Happy Path Onboarding, Forward-Pointers & Empty States (Guidance)
+- **Script-safe forward-pointers:** Setup and lifecycle verbs (`init`, `adopt`, `doctor`) **SHOULD** surface the likely next command(s) on `stderr` (or structured `next_steps` in JSON) so humans and agents always see the next step without polluting pipeable `stdout`.
+- **Actionable empty states:** Empty `list`, `search`, or collection queries **SHOULD** distinguish *nothing configured yet* from *filter matched zero* (on `stderr` or in structured metadata, keeping `stdout` tables/JSON valid) and print a runnable next command pre-filled with known context rather than generic `<placeholders>`.
+- **Actionable repair hints:** `doctor` and CLI validation errors **SHOULD** pair each failing check with a concrete `fix:` line in human output and a `"hint"` field in `doctor --json` (and verify emitted hints in CI with live-tree hint-truth tests).
+
 ---
 
 ## 3. Pillar 2 — Honest Single-Source Projection
@@ -177,17 +182,24 @@ Tools that enforce authorization or lifecycle policy rules **SHOULD** let caller
 - **Structured refusal enrichment:** Runtime refusals at `layer: "policy"` **SHOULD** include `details.policy.matched_rules` (`id`, `origin`, `owner`, `rationale`) alongside `why` and `agent_next`/`human_next`, and surface the matched rule(s), origin, and rationale in human output as well.
 - **Conformance probing:** `policy explain --json ...` can be verified directly as an L3 `explain` probe in `goldfish.json` with `goldfish check <bin> --level 3 --probes goldfish.json`.
 
+### 4.5 Agent–Human Trust Boundaries & Multi-Step Negotiation (Guidance)
+Tools where agents and humans share a surface (CLI, host broker, or companion Web UI) **SHOULD** keep trust changes explicit, narrow, and attributable:
+
+- **No silent escalation on host-owned boundaries:** Neither an agent nor a companion UI **SHOULD** silently rewrite host-owned config or broaden trust on the human's behalf. When a capability is not yet enabled, surface a calm, copyable host command with plain scope reassurance (e.g., *"Manual per-ticket filing only — does not enable background sync"*) rather than an alarm banner or a silent config-mutating button.
+- **Scoped opt-in over global toggles:** Prefer the narrowest grant unit (per-project, per-target, per-action, per-SHA) over global switches that conflate one-off actions with background automation.
+- **Multi-turn proposal & approval negotiation:** For tools with human review queues or outboxes (*propose → review/amend/approve/reject → release*), keep agent-authored drafts **internal-by-default** (`sensitivity: internal`) until explicitly approved for external or public release, and record **who proposed** separately from **who approved**.
+
 ---
 
 ## 5. Pillar 4 — Anti-Rot Mechanical Gates
 
 Conventions that are not mechanically checked silently rot. Conforming tools **SHOULD** enforce their promises in CI via:
 
-1. **Live-tree hint truth:** Automated tests walk every `<tool> ...` command emitted in `--help`, `intro`, `status`, `doctor`, and refusals, and assert it resolves against the live command tree.
+1. **Live-tree hint truth:** Automated tests walk every `<tool> ...` command emitted in `--help`, `intro`, `status`, `doctor`, onboarding forward-pointers, and refusals, and assert it resolves against the live command tree (e.g. via `clitest.AssertHintsResolve` in Go).
 2. **No fake handles in hints:** Suggested commands never leak an internal directory basename (e.g. `/workspace`) as if it were an explicit user-chosen handle.
 3. **Isolated read-only checks:** Running the compiled binary with empty `HOME`, `XDG_*`, and `cwd` verifies `--help` and read-only commands write zero files.
 4. **Root-promise checks:** If root `--help` advertises a global flag (e.g. `--output json`), a test walks every leaf command and asserts it honors it.
-5. **Black-box conformance:** Run `clicheck` (included in this repository) in CI against the compiled binary.
+5. **Black-box conformance:** Run `goldfish check` (included in this repository) in CI against the compiled binary.
 
 ---
 

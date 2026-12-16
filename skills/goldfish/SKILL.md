@@ -89,6 +89,8 @@ When a command is blocked by policy, a precondition, a downstream hook, or a sta
 - **Fence untrusted external output:** When relaying stderr from a git hook or subprocess, mark it explicitly as external/untrusted (`downstream.trusted = false`).
 - Check standing idempotently: if a grant or precondition is already `active`, do not ask for it again.
 - **Policy queryability (policy-backed CLIs):** Expose read-only `<tool> policy explain --action <act> [--resource <id>]` (returning a `DecisionEnvelope` with `details.policy.matched_rules`) and `<tool> policy rules` (effective rules scoped to the caller's principal, omitting rules about other principals).
+- **Agent–human trust boundaries:** Never silently rewrite host-owned config or broaden trust from an agent or companion UI — surface a calm, copyable host command with plain scope reassurance instead. Prefer narrow scoped opt-ins (per-project/action/SHA) over global switches, keep agent drafts internal-by-default in review queues until approved, and record proposer vs. approver separately.
+- **Happy Path onboarding & empty states:** Pair `init`/`adopt`/`doctor` with script-safe forward-pointers on `stderr` (or `next_steps` / `hint` in JSON) so `stdout` stays pipeable, and make empty `list`/`search` states distinguish *nothing configured yet* vs. *filter matched zero* with pre-filled runnable commands (verified with `clitest.AssertHintsResolve`).
 
 In Go, import `github.com/mschulkind-oss/goldfish/pkg/decision` (`DecisionEnvelope`, `PolicyTrace`, `Render`, `Validate`, `ActionResult`) without changing your CLI parser.
 
