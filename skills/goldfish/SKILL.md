@@ -27,7 +27,7 @@ Assume the user or agent only knows the binary's name. Every capability must be 
 3. **Generated reference (`docs --reference`):** Emit flags, types, defaults, and examples from the live command tree rather than hand-maintained markdown that goes stale.
 4. **Honest single-source projection & composability:**
    - One typed struct renders human output, `--output json` (or `--json`), and the process exit code.
-   - **Never false-green:** unknown subcommands, missing args, and failed actions must exit non-zero (e.g., `2` for usage, `1` for runtime fault, `4` for policy/precondition refusal).
+   - **Never false-green:** unknown subcommands, missing args, and failed actions must exit non-zero (e.g., `2` for usage, `1` for runtime fault, `4` for policy/precondition refusal). In `status`/`why`/dashboard summaries with an active scope or cutoff, never blur in-scope stuck faults into a flat map alongside a larger out-of-scope/deferred bucket — separate them structurally, lead with a clear goal-status verdict, and pair non-zero stuck buckets with the drill-down command.
    - **Composable pipes:** keep `stdout` strictly data (no banners, spinners, or status prose) and route diagnostics to `stderr`. Accept piped `stdin` (and `-`) where a verb takes input, and never hang waiting on interactive prompts when `stdin` is not a TTY.
    - **Action verb duality:** stream human progress lines in table mode, but buffer them and emit *one* strict UTF-8 JSON object in JSON mode (see `pkg/decision.ActionResult`).
    - **Clean pipes:** emit zero ANSI escape sequences when the target stream (`stdout` for primary output, `stderr` for progress) is not a TTY or when `NO_COLOR` is set.

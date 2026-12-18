@@ -107,6 +107,7 @@ Tools **SHOULD** test their advertised identity surfaces for read-only behavior,
 - Bare parent verbs that require a subcommand **SHOULD** exit non-zero rather than silently printing help and exiting `0`.
 - **Outcomes are not errors:** When a CLI reports a legitimate non-zero domain outcome (a failing wrapped test runner, an `INCONCLUSIVE` benchmark verdict, a held job), it **SHOULD** preserve the non-zero exit code without prefixing `Error:` as if the CLI itself crashed.
 - **Facts, not verdicts (diagnostic tools):** Inspection/log-correlation CLIs **SHOULD** emit normalized facts and correlation keys rather than heuristic root-cause conclusions.
+- **Honest goal-progress summaries (status / why / dashboard CLIs):** When a command reports progress under an active scope, filter, milestone, or cutoff, it **SHOULD** structurally separate **in-scope / goal-blocking** faults (`stuck`, `held`, `failed`) from **out-of-scope / deferred** neutral buckets rather than flattening them into one map, lead with an explicit top-line goal-status verdict (e.g., *Goal reached* vs. *Goal stalled: N items stuck above cutoff*), and pair non-zero stuck buckets with the drill-down command to inspect or resolve them.
 
 ### 3.4 Zero-Side-Effect Read-Only Probes
 - Read-only verbs (`--help`, `--version`, `docs`, `__schema`, `status`, `info`, `plan`, `preflight`, `explain`, `why`, `doctor` without `--fix`) **MUST NOT** mutate repository state or create files in `cwd` or `HOME`.
