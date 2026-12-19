@@ -1,91 +1,159 @@
 # Goldfish
 
-**Design CLIs for users with zero memory.**
+Every coding agent starts a fresh session with no memory of your CLI. Most people forget your flags two weeks later, too. When a tool dumps forty subcommands into `--help`, prints vague errors, or exits `0` after printing `FAIL`, both humans and agents spend their time guessing how to drive the tool instead of finishing the job.
 
-Every coding agent starts a fresh session with no idea how your tool works. Most humans forget your flags two weeks later, too. When a CLI hides features, dumps thirty subcommands into `--help`, or fails vaguely, you end up debugging *how to use the tool* instead of getting the value out of it.
+For local developer tools, a plain executable on `PATH` avoids the overhead of an MCP server (a Model Context Protocol server that exposes tools over JSON-RPC). You can run the binary in a terminal, pipe it into `jq`, or hand it to an agent without stuffing tool descriptions into every prompt. When you need persistent subscriptions, push notifications, or host-managed OAuth, MCP still wins. For ordinary commands, a self-documenting CLI is simpler to build and test.
 
-**Build for humans and the agents will follow.** A plain binary on `PATH` needs no MCP server, no background daemon, and no always-on prompt bloat — humans can run it directly in a terminal, pipe tools together, and hand the exact same binary to an agent.
+Goldfish is a specification, a conformance checker, an agent skill, and four zero-dependency Go packages for CLIs that a person or an agent can use on the first try from `--help` alone.
 
-Goldfish is a small, practical standard (plus an agent skill, zero-dependency Go helpers, and a black-box conformance runner) built around two ideas:
+## See It Run
 
-1. **The binary carries the weight.** Point an agent (or a forgetful human) at a tool on `PATH` and it teaches itself cleanly: a short front-door `--help` with real examples, a complete `docs` index (`--output json` / `__schema`), clean pipe composability, honest exit codes, zero side effects on read-only commands, and clear next steps when something blocks or needs a human.
-2. **Packages stay tiny.** When you ship a tool as a YOLO pack, Claude plugin, or `AGENTS.md` note, inject a 1–3 line briefing and put workflows in on-demand skills. Never copy flag tables into prompts — the live binary is the source of truth.
+Run `goldfish check` against any CLI executable (Go, Rust, Python, Bash). Goldfish executes the binary inside a fresh, empty `HOME`, working directory, and XDG config, cache, state, and data directories with `NO_COLOR=1` (the convention for disabling terminal color), then reports what passed and how to fix each failure.
+
+Try it on `git` with no install step (requires Go 1.24+; non-Go users can install via Homebrew below):
+
+```text
+$ go run github.com/mschulkind-oss/goldfish/cmd/goldfish@latest check git --level 2
+goldfish git (level 2)
+  [PASS] l1-help-usage                  --help exited 0 and printed usage text to stdout
+  [PASS] l1-help-no-ansi                --help emitted no ANSI escape sequences when piped with NO_COLOR=1
+  [PASS] l1-help-no-side-effects        --help wrote zero files to isolated HOME and cwd
+  [PASS] l1-help-examples               --help includes concrete invocation examples
+  [PASS] l1-unknown-subcommand-nonzero  unknown subcommand exited non-zero (1) with zero side effects
+  [FAIL] l2-discovery-json              all discovery probes failed: [__schema] exit=1 (git: '__schema' is not a git command. See 'git --help'.); [docs --output json] exit=1 (git: 'docs' is not a git command. See 'git --help'.); [docs --json] exit=1 (git: 'docs' is not a git command. See 'git --help'.); [--schema] exit=129 (unknown option: --schema)
+         fix: Implement `<tool> __schema` (CLI Schema v1), `docs --output json`, or `--schema` exiting 0 with valid JSON on stdout (single-verb scripts may target Level 1).
+
+Summary: 5 passed, 1 failed
+```
+
+`git` passes every Level 1 check cleanly. It only fails Level 2 (`goldfish` exits `1`) because `git` does not expose a JSON command tree.
+
+Once installed, you can check whole directories, interpreted scripts, and custom Level 3 probes, or run optional checks for unattended batch tools (all explained below):
+
+```bash
+goldfish check --dir ./bin --level 2 --output json
+goldfish check --level 1 -- python3 scripts/mytool.py
+goldfish init                                        # writes a starter goldfish.json
+goldfish check ./mytool --level 3 --probes goldfish.json
+goldfish check ./mytool --level 2 --good-citizen
+```
+
+## Two Rules Behind the Design
+
+1. **Generate help from the code, not from hand-edited docs.** Keep root `--help` short (4 to 8 daily commands plus runnable examples) and pull every description from the command definitions compiled into the binary. Expose the full command list on demand via `docs`, `docs --output json`, or `__schema` (a JSON command-tree endpoint) so documentation never drifts from the code.
+2. **Keep agent prompts tiny.** When you ship a CLI to a coding agent (via `AGENTS.md`, a Claude plugin, or a [`yolo-jail`](https://github.com/mschulkind-oss/yolo-jail) pack), add a 1-to-3-line note that names what the tool does and points to `--help` or `docs --output json`. Put multi-step workflows in an on-demand [skill file](skills/goldfish/SKILL.md) instead of pasting flag tables into every session's system prompt.
 
 ## Install
 
-### Homebrew (recommended)
+If you install with Go or build from source, you need Go 1.24 or later.
 
 ```bash
+# Homebrew
 brew install mschulkind-oss/tap/goldfish
-```
 
-### Go
-
-```bash
+# Go
 go install github.com/mschulkind-oss/goldfish/cmd/goldfish@latest
-```
 
-### From source
-
-```bash
+# From source
 git clone https://github.com/mschulkind-oss/goldfish
 cd goldfish
-mise install
-just install
+go build -o ./goldfish ./cmd/goldfish
 ```
 
-### As a YOLO pack or Claude plugin
+### Use with Coding Agents
 
-Add this repository as a YOLO pack (ships the `goldfish` skill, a 2-line briefing, and the `goldfish` binary on `PATH`), load it as a Claude plugin via `.claude-plugin/plugin.json`, or point any agent at [`llms.txt`](llms.txt).
+- **Any agent:** Point your agent at [`llms.txt`](llms.txt) for a short summary, or [`skills/goldfish/SKILL.md`](skills/goldfish/SKILL.md) when designing or retrofitting a CLI.
+- **Claude Code:** Load this repository as a Claude plugin via [`.claude-plugin/plugin.json`](.claude-plugin/plugin.json).
+- **YOLO pack (`yolo-jail`):** Add `mschulkind-oss/goldfish` as a pack in your [`yolo-jail`](https://github.com/mschulkind-oss/yolo-jail) workspace config (`pack.toml` installs the `goldfish` binary, the 2-line briefing in [`briefing/goldfish.md`](briefing/goldfish.md), and the authoring skill).
 
-## Quick Check
+## Conformance Levels
 
-Run black-box conformance checks against any binary on `PATH` (Go, Python, Rust, Bash — anything):
+[`SPEC.md`](SPEC.md) defines three incremental levels. Pick the lowest level that fits your tool:
 
-```bash
-goldfish check ./mycli --level 1
-goldfish init
-goldfish check ./mycli --level 3 --probes goldfish.json
+- **Level 1 (Every CLI): Self-Documenting and Honest.** Every command supports `--help` with concrete examples. Primary output goes to `stdout` and diagnostics go to `stderr`. When piped or when `NO_COLOR` is set, the tool drops ANSI color codes. When given an unknown subcommand or a failing check, it exits non-zero. Read-only commands (`--help`, `version`, `docs`) write zero files.
+- **Level 2 (Multi-Command CLIs): Machine-Discoverable.** Everything in Level 1, plus a read-only JSON command tree returned by `__schema` ([CLI Schema v1](https://cli-schema.github.io/cli-schema/spec/v1/)) or `docs --output json`. Commands that change state support `--dry-run`. Single-verb scripts can stop at Level 1 or accept `--schema`.
+- **Level 3 (Guarded or Stateful CLIs): Preflight and Handoff.** Everything in Level 2, plus read-only preflight commands (commands that check whether an action will succeed without running it, such as `explain`, `why`, or `policy explain`) and structured JSON refusals. When an action is blocked or needs human approval, the tool emits a **Decision Envelope** (defined in [`schemas/decision-envelope.schema.json`](schemas/decision-envelope.schema.json)). A Decision Envelope records what blocked the action, names who acts next (`agent`, `human`, or `system` when an automated worker is already clearing the hold), lists exact recovery commands, and, when a subprocess or hook refuses, wraps its raw output in a `downstream` object marked `"source": "external"` and `"trusted": false` so an agent does not mistake external error text for instructions.
+
+Here is [`examples/human-approval-required.json`](examples/human-approval-required.json) (with the optional `details` object omitted):
+
+```json
+{
+  "schema_version": 1,
+  "decision": "ask",
+  "layer": "policy",
+  "why": "Workspace mount ~/code/reference-docs:/ctx/reference-docs was added to yolo-jail.toml and requires host operator approval before taking effect.",
+  "actor": "human",
+  "agent_next": [],
+  "human_next": [
+    "cd /path/to/workspace && yolo config apply"
+  ],
+  "standing": "missing",
+  "side_effects": "none"
+}
 ```
 
-## Repository Map
+See [`examples/downstream-hook-refusal.json`](examples/downstream-hook-refusal.json) for a refusal that wraps untrusted subprocess stderr with `"trusted": false`.
 
-| Path | Purpose |
+`SPEC.md` also defines rules that `goldfish check` cannot test from outside the binary yet, such as `--dry-run` on commands that change state and `stdout`/`stderr` separation on normal commands.
+
+### Unattended and Batch CLIs (`GOOD-CITIZEN.md`)
+
+When a tool runs unattended, builds large caches, or runs inside restricted containers, [`GOOD-CITIZEN.md`](GOOD-CITIZEN.md) offers opt-in guidance. It covers separating user data from rebuildable caches, keeping shared caches free of secrets, bounding disk growth, honoring Linux cgroup limits, and reaping child processes on `SIGTERM`.
+
+Passing `--good-citizen` to `goldfish check` runs up to five advisory checks:
+
+- Exiting `0` on `--help` (and matched Level 2 discovery) when `HOME` and `XDG_CACHE_HOME` are read-only.
+- Exposing `doctor --json` for host capability checks.
+- Exposing `paths --json` or `info --json` for storage locations.
+- Documenting automatic retention caps in `gc --help` or `prune --help` when the tool exposes `gc` or `prune` (on `main`; not yet in `v0.1.0`).
+- Reaping child processes on `SIGTERM` when `shutdown_probe` is configured in `goldfish.json`.
+
+Passing checks print `[PASS]`. Misses print advisory `[WARN]` lines that never fail a Level 1 to 3 gate.
+
+## Go Packages and Language-Neutral Schemas
+
+Writing in Python, Rust, or another language? Start with the draft-07 JSON Schemas in [`schemas/`](schemas/) and the validated fixtures in [`examples/`](examples/).
+
+If you write in Go, every package under `pkg/` has zero external dependencies and works with any flag parser:
+
+| Package | Purpose |
 |---|---|
-| [`llms.txt`](llms.txt) | Compact agent-facing summary and quick start. |
-| [`SPEC.md`](SPEC.md) | Normative specification (L1–L3 conformance levels). |
-| [`GOOD-CITIZEN.md`](GOOD-CITIZEN.md) | Opt-in, directional good-neighbor recommendations for batch, background, and unattended CLIs. |
-| [`skills/goldfish/SKILL.md`](skills/goldfish/SKILL.md) | Agent authoring skill for building and retrofitting Goldfish CLIs. |
-| [`pack.toml`](pack.toml) | YOLO pack manifest (skill, minimal briefing, and `goldfish` binary build recipe). |
-| [`cmd/goldfish/`](cmd/goldfish/) | **`goldfish`** — zero-dependency Go black-box conformance runner (L1–L3) that dogfoods the spec itself. |
-| [`pkg/decision/`](pkg/decision/) | Zero-dependency Go Decision Envelope validator, renderer, and `ActionResult` streaming-vs-JSON helper. |
-| [`pkg/provenance/`](pkg/provenance/) | Zero-dependency Go helper for cross-boundary `provenance`, `trust`, and `sensitivity` hints and badges. |
-| [`pkg/schema/`](pkg/schema/) | Zero-dependency Go CLI Schema v1 (`__schema`) builder and validator for stdlib Go CLIs. |
-| [`pkg/clitest/`](pkg/clitest/) | Zero-dependency Go `testing.T` enforcement helpers (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`). |
-| [`schemas/decision-envelope.schema.json`](schemas/decision-envelope.schema.json) | JSON Schema (draft-07) for structured preflight and refusal envelopes. |
-| [`schemas/cli-schema-v1.schema.json`](schemas/cli-schema-v1.schema.json) | JSON Schema (draft-07) for L2 `__schema` discovery (`CLI Schema v1`). |
-| [`schemas/data-provenance.schema.json`](schemas/data-provenance.schema.json) | JSON Schema (draft-07) for cross-boundary `provenance`, `trust`, and `sensitivity` hints. |
-| [`schemas/doctor.schema.json`](schemas/doctor.schema.json) | JSON Schema (draft-07) for Good Citizen `doctor --json` capability and `paths` reports. |
-| [`examples/`](examples/) | Worked Decision Envelope, CLI Schema v1, Data Provenance, and Doctor JSON fixtures verified by [`scripts/validate_examples.py`](scripts/validate_examples.py). |
-| [`roadmap.md`](roadmap.md) | Current status, settled architecture rulings, and next milestones. |
-| [`docs/reference/related-work.md`](docs/reference/related-work.md) | External design inspiration (AWS Cedar / Lean 4, CaMeL, `statemap`, sibling CLI specs). |
-| [`docs/reference/release-process.md`](docs/reference/release-process.md) | Exact-commit pre-tag release gate (`just release`, `tools/release-gate/`, `CHANGELOG.md`). |
-| [`docs/research/agent-cli-landscape.md`](docs/research/agent-cli-landscape.md) | 2026 prior-art survey (`CLI Schema v1`, `CLI Agent Spec`, `Machine Mode`, `aclig.dev`) and empirical failure studies. |
+| [`pkg/decision`](pkg/decision/) | Validate and render Decision Envelopes, records of which policy rules matched a decision (`PolicyTrace`, [`SPEC.md` §4.4](SPEC.md#44-policy-queryability--introspection-policy-backed-l3-clis)), and `ActionResult` (streams human lines in terminal mode, emits one JSON object in JSON mode). |
+| [`pkg/schema`](pkg/schema/) | Build and validate CLI Schema v1 (`__schema`) documents. |
+| [`pkg/provenance`](pkg/provenance/) | Format and validate `provenance`, `trust`, and `sensitivity` badges for external or private data, such as `[provenance=github:issue trust=untrusted sensitivity=public]` ([`SPEC.md` §3.6](SPEC.md#36-data-provenance-trust--sensitivity-hints-cross-boundary-output)). |
+| [`pkg/clitest`](pkg/clitest/) | `testing.TB` assertions (`AssertZeroSideEffects`, `AssertNoANSI`, `AssertHintsResolve`, `AssertConformance`) for enforcing CLI contracts in CI. |
+
+## Also in This Repository
+
+- [`cmd/goldfish/`](cmd/goldfish/): Source for the `goldfish` CLI (`check`, `init`, `explain`, `docs`, `version`, `__schema`), which passes its own Level 2 checks.
+- [`schemas/`](schemas/): Draft-07 JSON Schemas for Decision Envelopes, CLI Schema v1, data provenance, and `doctor --json` capability reports.
+- [`examples/`](examples/): Worked JSON fixtures verified by [`scripts/validate_examples.py`](scripts/validate_examples.py).
+- [`roadmap.md`](roadmap.md): Current status, settled design decisions, and planned work.
+- [`docs/reference/related-work.md`](docs/reference/related-work.md): External prior art (AWS Cedar policy engine, CaMeL prompt-injection defense paper, `statemap` state-machine tool, and related CLI standards).
+- [`docs/reference/release-process.md`](docs/reference/release-process.md): Release gate that checks an exact commit before tagging, plus the `CHANGELOG.md` contract.
 
 ## Development
 
+Run the full local verification suite (Go formatting, `go vet`, `staticcheck`, Go tests, Python schema checks, and changelog validation) and run `goldfish` against itself:
+
 ```bash
 just done
-go run ./cmd/goldfish check yolo --level 1
+go build -o ./bin/goldfish ./cmd/goldfish
+./bin/goldfish check ./bin/goldfish --level 2
 ```
 
-## Public Open-Source Tools
+If you do not use `just` or `mise`, run `go vet ./...`, `go test ./...`, `python3 scripts/validate_examples.py`, and `sh scripts/test-changelog-section.sh`.
 
-These public open-source tools influenced Goldfish's ideas and work well with it. Goldfish itself is standalone — you don't need to use any of them to adopt the standard or borrow the patterns that fit your tool:
+## Tools That Shaped Goldfish
 
-- [`yolo-jail`](https://github.com/mschulkind-oss/yolo-jail) — Declarative per-workspace coding agent environments, pack system, credential brokers, and confinement (containers, Seatbelt, host).
-- [`tillr`](https://github.com/mschulkind-oss/tillr) — Autonomous agentic software development pipeline (queue, drain loop, fast/heavy gate, squash lander, Observatory UI, and watch rules).
-- [`flapboard`](https://github.com/mschulkind-oss/flapboard) — Local-first cross-agent ticketing, branching discussions, and feedback hub.
-- [`vantage`](https://github.com/mschulkind-oss/vantage) — Local Markdown viewer with live reload, Git awareness, document review, planning board, and `vantage-check` CLI.
-- [`tokenbadger`](https://github.com/mschulkind-oss/tokenbadger) — Local-first LLM usage ledger, spend/quota tracking, performance analytics, and live agent activity monitor.
-- [`waykeeper`](https://github.com/mschulkind-oss/waykeeper) — Declarative session manager for Sway/Wayland.
+Goldfish is standalone and works with any CLI. These sibling open-source tools shaped its patterns or helped test and refine the spec:
+
+- [`yolo-jail`](https://github.com/mschulkind-oss/yolo-jail): Container and Seatbelt sandboxes for coding agents; source of the Decision Envelope and agent-vs-human handoff model.
+- [`tillr`](https://github.com/mschulkind-oss/tillr): Local task queue and verification pipeline for coding agents; shaped the batch-tool storage and retention guidance.
+- [`flapboard`](https://github.com/mschulkind-oss/flapboard): Local cross-agent ticketing and discussion hub; shaped the onboarding hints and watch-output conventions.
+- [`vantage`](https://github.com/mschulkind-oss/vantage): Local Markdown viewer and `vantage-check` CLI.
+- [`tokenbadger`](https://github.com/mschulkind-oss/tokenbadger): Local LLM spend, quota, and activity ledger.
+
+## Status and License
+
+Latest tagged release: `v0.1.0` (`SPEC.md` is currently a `v0.2` draft). Licensed under [Apache-2.0](LICENSE).

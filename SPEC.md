@@ -79,7 +79,7 @@ To diagnose stale installations and mismatched processes, CLIs **SHOULD** offer 
 
 Tools **SHOULD** test their advertised identity surfaces for read-only behavior, parseable structured output, stable fields, and honest unknown values. Useful regression cases include an unrelated tagged checkout, missing version-control metadata, dirty source with unchanged commit, display-version overrides, wrappers/symlinks, client/server mismatch, and a process that survives executable replacement. Test the cases the tool supports without requiring Git availability, timestamps, optional digests, or signature claims. These are author-side tests; this section does not imply that the Goldfish runner already checks build identity.
 
-### 2.4 Happy Path Onboarding, Forward-Pointers & Empty States (Guidance)
+### 2.5 Happy Path Onboarding, Forward-Pointers & Empty States (Guidance)
 - **Script-safe forward-pointers:** Setup and lifecycle verbs (`init`, `adopt`, `doctor`) **SHOULD** surface the likely next command(s) on `stderr` (or structured `next_steps` in JSON) so humans and agents always see the next step without polluting pipeable `stdout`.
 - **Actionable empty states:** Empty `list`, `search`, or collection queries **SHOULD** distinguish *nothing configured yet* from *filter matched zero* (on `stderr` or in structured metadata, keeping `stdout` tables/JSON valid) and print a runnable next command pre-filled with known context rather than generic `<placeholders>`.
 - **Actionable repair hints:** `doctor` and CLI validation errors **SHOULD** pair each failing check with a concrete `fix:` line in human output and a `"hint"` field in `doctor --json` (and verify emitted hints in CI with live-tree hint-truth tests).
